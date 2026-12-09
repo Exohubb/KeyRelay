@@ -10,32 +10,32 @@ Teams share API keys and repository access through chat and email. There is no a
 
 Roles are assigned per organization membership, so one user can belong to several organizations with different roles.
 
-| Role | Can do |
-| --- | --- |
-| `admin` | Everything in the organization: members, departments, integrations, resources, vault, policies, offboarding, audit logs. |
-| `manager` | Review requests from members of the departments they manage, approve with modified duration/permission/limits, request more information, revoke grants they approved or that belong to their team. |
-| `employee` | Browse the catalog, request access, track requests, retrieve approved access, request renewal, view own usage. |
+| Role       | Can do                                                                                                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin`    | Everything in the organization: members, departments, integrations, resources, vault, policies, offboarding, audit logs.                                                                           |
+| `manager`  | Review requests from members of the departments they manage, approve with modified duration/permission/limits, request more information, revoke grants they approved or that belong to their team. |
+| `employee` | Browse the catalog, request access, track requests, retrieve approved access, request renewal, view own usage.                                                                                     |
 
 Authorization is checked on the server for every request. Resource-level checks come on top of roles: a manager only acts on requests from their own departments.
 
 ## Access mechanisms
 
-| Mechanism | What the employee receives | Revocation |
-| --- | --- | --- |
-| `direct` (GitHub) | A repository invitation to their linked GitHub account. | KeyRelay removes the collaborator or cancels the invitation, then confirms it through the GitHub API. |
-| `gateway` (Gemini, OpenAI-compatible) | A virtual API key (`kr_live_...`). The company key never leaves the server. | Key is disabled immediately in KeyRelay. Effective on the next request. |
-| `vault` (anything else) | Controlled, audited retrieval of a stored credential. | Vault access ends. A credential already copied stays valid until it is rotated at the provider. The UI says so. |
+| Mechanism                             | What the employee receives                                                  | Revocation                                                                                                      |
+| ------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `direct` (GitHub)                     | A repository invitation to their linked GitHub account.                     | KeyRelay removes the collaborator or cancels the invitation, then confirms it through the GitHub API.           |
+| `gateway` (Gemini, OpenAI-compatible) | A virtual API key (`kr_live_...`). The company key never leaves the server. | Key is disabled immediately in KeyRelay. Effective on the next request.                                         |
+| `vault` (anything else)               | Controlled, audited retrieval of a stored credential.                       | Vault access ends. A credential already copied stays valid until it is rotated at the provider. The UI says so. |
 
 ## Verified provider capabilities
 
 Only capabilities confirmed in official documentation are implemented. Rows marked "to be verified" are plans, not claims.
 
-| Provider | Capability | Source |
-| --- | --- | --- |
-| GitHub | Add, change and remove repository collaborators. Adding sends an invitation the user must accept. Permission levels apply only to organization-owned repositories. Limit of 50 invitations per repository per 24 hours. | GitHub REST docs, "Collaborators" |
-| Gemini | Gateway forwarding with an API key. | To be verified against Google's docs in Phase 4. |
-| OpenAI-compatible (OpenAI, Groq, OpenRouter) | Gateway forwarding with a bearer key. | To be verified per provider in Phase 4. |
-| All others | Vault storage only. | n/a |
+| Provider                                     | Capability                                                                                                                                                                                                              | Source                                           |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| GitHub                                       | Add, change and remove repository collaborators. Adding sends an invitation the user must accept. Permission levels apply only to organization-owned repositories. Limit of 50 invitations per repository per 24 hours. | GitHub REST docs, "Collaborators"                |
+| Gemini                                       | Gateway forwarding with an API key.                                                                                                                                                                                     | To be verified against Google's docs in Phase 4. |
+| OpenAI-compatible (OpenAI, Groq, OpenRouter) | Gateway forwarding with a bearer key.                                                                                                                                                                                   | To be verified per provider in Phase 4.          |
+| All others                                   | Vault storage only.                                                                                                                                                                                                     | n/a                                              |
 
 Provider API keys cannot be minted per employee through these APIs in the general case, which is why the gateway issues KeyRelay-owned virtual keys instead.
 

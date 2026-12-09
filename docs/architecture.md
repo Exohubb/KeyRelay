@@ -74,23 +74,23 @@ Rules for layers:
 
 ## Data model
 
-| Collection | Purpose | Notable indexes |
-| --- | --- | --- |
-| `users` | Account, password hash, optional linked GitHub login | unique `email` |
-| `sessions` | Server-side sessions, CSRF secret, expiry | TTL on `expiresAt` |
-| `organizations` | Workspace | unique `slug` |
-| `memberships` | User in organization with role, department, status | unique `(organizationId, userId)` |
-| `invitations` | Pending invites with hashed token | unique token hash, TTL |
-| `departments` | Groups with manager ids | unique `(organizationId, name)` |
-| `integrations` | Connected providers, encrypted provider token | `(organizationId, provider)` |
-| `resources` | Catalog entries, mechanism, config, policy | `(organizationId, name)`, text search |
-| `credentials` | Encrypted vault versions | `(organizationId, resourceId, version)` unique |
-| `accessRequests` | Requests and decisions | partial unique on open `(organizationId, userId, resourceId)` |
-| `accessGrants` | Granted access with lifecycle state | `(organizationId, userId, status)`, `expiresAt` |
-| `virtualKeys` | Hashed gateway keys, limits | unique `keyHash` |
-| `usageRecords` | One row per gateway call | `(organizationId, userId, createdAt)` |
-| `notifications` | Per-user notifications | `(userId, readAt, createdAt)` |
-| `auditLogs` | Append-only events | `(organizationId, createdAt)`, text search |
+| Collection       | Purpose                                              | Notable indexes                                               |
+| ---------------- | ---------------------------------------------------- | ------------------------------------------------------------- |
+| `users`          | Account, password hash, optional linked GitHub login | unique `email`                                                |
+| `sessions`       | Server-side sessions, CSRF secret, expiry            | TTL on `expiresAt`                                            |
+| `organizations`  | Workspace                                            | unique `slug`                                                 |
+| `memberships`    | User in organization with role, department, status   | unique `(organizationId, userId)`                             |
+| `invitations`    | Pending invites with hashed token                    | unique token hash, TTL                                        |
+| `departments`    | Groups with manager ids                              | unique `(organizationId, name)`                               |
+| `integrations`   | Connected providers, encrypted provider token        | `(organizationId, provider)`                                  |
+| `resources`      | Catalog entries, mechanism, config, policy           | `(organizationId, name)`, text search                         |
+| `credentials`    | Encrypted vault versions                             | `(organizationId, resourceId, version)` unique                |
+| `accessRequests` | Requests and decisions                               | partial unique on open `(organizationId, userId, resourceId)` |
+| `accessGrants`   | Granted access with lifecycle state                  | `(organizationId, userId, status)`, `expiresAt`               |
+| `virtualKeys`    | Hashed gateway keys, limits                          | unique `keyHash`                                              |
+| `usageRecords`   | One row per gateway call                             | `(organizationId, userId, createdAt)`                         |
+| `notifications`  | Per-user notifications                               | `(userId, readAt, createdAt)`                                 |
+| `auditLogs`      | Append-only events                                   | `(organizationId, createdAt)`, text search                    |
 
 ## API conventions
 
@@ -107,9 +107,9 @@ interface ProviderAdapter {
   id: string;
   capabilities: { provision: boolean; revoke: boolean; verify: boolean; gateway: boolean };
   verifyConnection?(integration): Promise<VerifyResult>;
-  provision?(grant): Promise<ProvisionResult>;       // direct providers
+  provision?(grant): Promise<ProvisionResult>; // direct providers
   revoke?(grant): Promise<RevokeResult>;
-  forward?(request, credential): Promise<Response>;  // gateway providers
+  forward?(request, credential): Promise<Response>; // gateway providers
 }
 ```
 
