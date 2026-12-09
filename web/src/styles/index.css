@@ -107,3 +107,22 @@
     }
   }
 }
+
+/* Subtle entrance for dialogs; disabled automatically by the reduced-motion rule above. */
+@keyframes kr-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes kr-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 4px));
+  }
+}
+.kr-overlay[data-state='open'] {
+  animation: kr-fade-in 120ms ease-out;
+}
+.kr-dialog[data-state='open'] {
+  animation: kr-dialog-in 140ms ease-out;
+}
