@@ -14,9 +14,11 @@ import { useDepartments } from '@/features/departments/departmentsApi';
 import { applyServerErrors } from '@/lib/formErrors';
 import {
   CATEGORY_LABELS,
+  GATEWAY_PROVIDER_OPTIONS,
   MECHANISM_LABELS,
   useResourceMutations,
   type AccessMechanism,
+  type GatewayProviderId,
   type Resource,
   type ResourceCategory,
 } from './resourcesApi';
@@ -33,6 +35,14 @@ const schema = z.object({
   category: z.string().min(1),
   provider: z.string().trim().max(40),
   mechanism: z.string().min(1),
+  gatewayProvider: z.string(),
+  allowedModelsText: z.string(),
+  requestsPerMinute: z.number().int().min(1, 'Enter at least 1').max(600, 'The maximum is 600'),
+  dailyRequestLimit: z
+    .number()
+    .int()
+    .min(1, 'Enter at least 1')
+    .max(100000, 'The maximum is 100,000'),
   levelsText: z
     .string()
     .refine((text) => parseLevels(text).length > 0, 'Add at least one level, separated by commas'),
@@ -75,6 +85,10 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
       category: resource?.category ?? 'ai',
       provider: resource?.provider ?? '',
       mechanism: resource?.mechanism ?? 'gateway',
+      gatewayProvider: resource?.gateway?.provider ?? 'gemini',
+      allowedModelsText: resource?.gateway?.allowedModels.join(', ') ?? '',
+      requestsPerMinute: resource?.gateway?.requestsPerMinute ?? 20,
+      dailyRequestLimit: resource?.gateway?.dailyRequestLimit ?? 1000,
       levelsText: resource?.permissionLevels.join(', ') ?? 'read, write',
       maxDurationHours: resource?.maxDurationHours ?? 24 * 7,
       requiresApproval: resource?.requiresApproval ?? true,
@@ -83,6 +97,7 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
   });
 
   const maxDurationHours = useWatch({ control, name: 'maxDurationHours' });
+  const mechanism = useWatch({ control, name: 'mechanism' });
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     const payload = {
@@ -95,9 +110,32 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
       requiresApproval: values.requiresApproval,
       allowedDepartmentIds: values.allowedDepartmentIds,
     };
+    const gatewaySettings = {
+      allowedModels: parseLevels(values.allowedModelsText),
+      requestsPerMinute: values.requestsPerMinute,
+      dailyRequestLimit: values.dailyRequestLimit,
+    };
     try {
-      if (resource) await update.mutateAsync({ id: resource.id, ...payload });
-      else await create.mutateAsync({ ...payload, mechanism: values.mechanism as AccessMechanism });
+      if (resource) {
+        await update.mutateAsync({
+          id: resource.id,
+          ...payload,
+          ...(resource.mechanism === 'gateway' ? { gateway: gatewaySettings } : {}),
+        });
+      } else {
+        await create.mutateAsync({
+          ...payload,
+          mechanism: values.mechanism as AccessMechanism,
+          ...(values.mechanism === 'gateway'
+            ? {
+                gateway: {
+                  provider: values.gatewayProvider as GatewayProviderId,
+                  ...gatewaySettings,
+                },
+              }
+            : {}),
+        });
+      }
       toast.success(resource ? 'Resource updated' : 'Resource added');
       onOpenChange(false);
     } catch (error) {
@@ -158,6 +196,57 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
             ))}
           </SelectInput>
         </Field>
+
+        {mechanism === 'gateway' && (
+          <fieldset className="flex flex-col gap-4 rounded-panel border border-border p-3">
+            <legend className="px-1 text-[13px] font-medium">Gateway</legend>
+            <Field
+              label="Provider"
+              hint={
+                resource
+                  ? 'The provider cannot be changed because the stored credential belongs to it.'
+                  : 'The gateway forwards requests to this provider using your credential.'
+              }
+            >
+              <SelectInput disabled={Boolean(resource)} {...register('gatewayProvider')}>
+                {GATEWAY_PROVIDER_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+            <Field
+              label="Allowed models (optional)"
+              hint="Separate with commas. Leave empty to allow any model."
+            >
+              <TextInput
+                placeholder="e.g. gemini-flash-latest"
+                {...register('allowedModelsText')}
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Requests per minute" error={errors.requestsPerMinute?.message}>
+                <TextInput
+                  type="number"
+                  min={1}
+                  {...register('requestsPerMinute', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label="Requests per day"
+                error={errors.dailyRequestLimit?.message}
+                hint="Reviewers can lower this per person."
+              >
+                <TextInput
+                  type="number"
+                  min={1}
+                  {...register('dailyRequestLimit', { valueAsNumber: true })}
+                />
+              </Field>
+            </div>
+          </fieldset>
+        )}
 
         <fieldset className="flex flex-col gap-4 rounded-panel border border-border p-3">
           <legend className="px-1 text-[13px] font-medium">Access policy</legend>

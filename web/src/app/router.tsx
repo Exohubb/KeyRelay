@@ -38,7 +38,16 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequirePermission permission="requests:create" />,
-            children: [{ path: 'my-access', element: <MyAccessPage /> }],
+            children: [
+              { path: 'my-access', element: <MyAccessPage /> },
+              {
+                path: 'usage',
+                // Loaded on demand: the chart library is large and most visits never need it.
+                lazy: async () => ({
+                  Component: (await import('@/features/usage/UsagePage')).UsagePage,
+                }),
+              },
+            ],
           },
           {
             element: <RequirePermission permission="requests:review" />,

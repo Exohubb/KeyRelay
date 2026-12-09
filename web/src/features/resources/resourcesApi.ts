@@ -24,6 +24,22 @@ export const MECHANISM_LABELS: Record<AccessMechanism, string> = {
   direct: 'Direct access',
 };
 
+export type GatewayProviderId = 'gemini' | 'openai' | 'groq' | 'openrouter';
+
+export const GATEWAY_PROVIDER_OPTIONS: { id: GatewayProviderId; label: string }[] = [
+  { id: 'gemini', label: 'Google Gemini' },
+  { id: 'openai', label: 'OpenAI' },
+  { id: 'groq', label: 'Groq' },
+  { id: 'openrouter', label: 'OpenRouter' },
+];
+
+export interface GatewaySettings {
+  provider: GatewayProviderId;
+  allowedModels: string[];
+  requestsPerMinute: number;
+  dailyRequestLimit: number;
+}
+
 export interface Resource {
   id: string;
   name: string;
@@ -35,6 +51,10 @@ export interface Resource {
   maxDurationHours: number;
   requiresApproval: boolean;
   allowedDepartmentIds: string[];
+  gateway: GatewaySettings | null;
+  /** False until a credential is stored: nobody can be given access yet. */
+  ready: boolean;
+  credentialRejectedAt: string | null;
   status: 'active' | 'archived';
   myAccess: { grantId: string; status: string; permissionLevel: string; expiresAt: string } | null;
   myOpenRequest: { id: string; status: string; type: 'new' | 'renewal' } | null;
@@ -57,6 +77,7 @@ export interface ResourceInput {
   maxDurationHours: number;
   requiresApproval: boolean;
   allowedDepartmentIds: string[];
+  gateway?: Partial<GatewaySettings>;
 }
 
 export const RESOURCE_PAGE_SIZE = 20;

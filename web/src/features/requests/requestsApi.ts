@@ -20,6 +20,9 @@ export interface AccessRequest {
     provider: string | null;
     permissionLevels: string[];
     maxDurationHours: number;
+    mechanism: 'vault' | 'gateway' | 'direct';
+    /** Set for gateway resources: the most requests per day a reviewer can allow. */
+    gatewayDailyRequestLimit: number | null;
   };
   requester: { id: string; name: string; email: string };
   thread: {
@@ -129,6 +132,7 @@ export function useRequestMutations(orgId: string) {
         id: string;
         permissionLevel?: string;
         durationHours?: number;
+        dailyRequestLimit?: number;
         note?: string;
       }) => post<AccessRequest>(`/${id}/approve`, input),
       onSuccess: refresh,

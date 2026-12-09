@@ -2,7 +2,15 @@
  * Resource catalog: browse what the workspace offers, see your own access state per resource,
  * request or renew access. Admins also add, edit and archive resources.
  */
-import { Archive, ArchiveRestore, Pencil, Plus, Search } from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  KeyRound,
+  Pencil,
+  Plus,
+  Search,
+  TriangleAlert,
+} from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/Badge';
@@ -11,6 +19,7 @@ import { SelectInput, TextInput } from '@/components/ui/Field';
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/StateViews';
 import { GrantStatusBadge, RequestStatusBadge } from '@/components/ui/StatusBadges';
 import { RequestAccessDialog, type RequestTarget } from '@/features/requests/RequestAccessDialog';
+import { CredentialDialog } from '@/features/vault/CredentialDialog';
 import { useCan, useWorkspace } from '@/features/workspaces/useWorkspace';
 import { errorMessage } from '@/lib/formErrors';
 import { formatDuration, formatRelative } from '@/lib/format';
@@ -36,6 +45,9 @@ function AccessCell({
   onRenew: () => void;
 }) {
   const { myAccess, myOpenRequest } = resource;
+  if (!resource.ready && !myAccess && !myOpenRequest) {
+    return <span className="text-[13px] text-ink-muted">Not available yet</span>;
+  }
   if (myOpenRequest) {
     return (
       <div className="flex flex-col items-start gap-1">
@@ -79,6 +91,7 @@ export function ResourcesPage() {
   const [requestTarget, setRequestTarget] = useState<RequestTarget | null>(null);
   const [editing, setEditing] = useState<Resource | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [credentialFor, setCredentialFor] = useState<Resource | null>(null);
   const orgId = workspace?.organizationId ?? '';
   const { data, error, isPending, isPlaceholderData, refetch } = useResources(orgId, filters);
   const { update } = useResourceMutations(orgId);
@@ -229,7 +242,7 @@ export function ResourcesPage() {
                       {viewingArchived ? 'Status' : 'Your access'}
                     </th>
                     {canManage && (
-                      <th scope="col" className="w-20 px-4 py-2">
+                      <th scope="col" className="w-28 px-4 py-2">
                         <span className="sr-only">Actions</span>
                       </th>
                     )}
@@ -247,6 +260,18 @@ export function ResourcesPage() {
                           {CATEGORY_LABELS[resource.category]}
                           {resource.provider ? ` · ${resource.provider}` : ''}
                         </div>
+                        {canManage && !resource.ready && (
+                          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-warning">
+                            <TriangleAlert className="size-3.5" aria-hidden /> Add a credential
+                            before people can request this.
+                          </p>
+                        )}
+                        {canManage && resource.credentialRejectedAt && (
+                          <p className="mt-1 flex items-center gap-1.5 text-[13px] text-danger">
+                            <TriangleAlert className="size-3.5" aria-hidden /> The provider rejected
+                            the stored credential.
+                          </p>
+                        )}
                         {resource.description && (
                           <p className="mt-1 max-w-md text-[13px] text-ink-muted">
                             {resource.description}
@@ -295,6 +320,14 @@ export function ResourcesPage() {
                       {canManage && (
                         <td className="px-2 py-2.5">
                           <div className="flex justify-end gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Manage credential for ${resource.name}`}
+                              onClick={() => setCredentialFor(resource)}
+                            >
+                              <KeyRound className="size-4" aria-hidden />
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -351,6 +384,11 @@ export function ResourcesPage() {
         )}
       </section>
 
+      <CredentialDialog
+        orgId={orgId}
+        resource={credentialFor}
+        onClose={() => setCredentialFor(null)}
+      />
       <RequestAccessDialog
         orgId={orgId}
         target={requestTarget}

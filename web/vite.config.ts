@@ -12,7 +12,10 @@ export default defineConfig({
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   server: {
     port: 5173,
-    proxy: { '/api': { target: process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:4000' } },
+    proxy: {
+      '/api': { target: process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:4000' },
+      '/gateway': { target: process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:4000' },
+    },
   },
   test: {
     environment: 'jsdom',

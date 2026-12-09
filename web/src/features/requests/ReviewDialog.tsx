@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { DurationInput } from '@/components/ui/DurationInput';
-import { Field, SelectInput, TextArea } from '@/components/ui/Field';
+import { Field, SelectInput, TextArea, TextInput } from '@/components/ui/Field';
 import { RequestStatusBadge } from '@/components/ui/StatusBadges';
 import { errorMessage } from '@/lib/formErrors';
 import { formatDuration } from '@/lib/format';
@@ -35,6 +35,8 @@ function DecisionForm({
   const [mode, setMode] = useState<Mode>('approve');
   const [level, setLevel] = useState(request.permissionLevel);
   const [hours, setHours] = useState(request.durationHours);
+  const maxDaily = request.resource.gatewayDailyRequestLimit;
+  const [dailyLimit, setDailyLimit] = useState<number | ''>(maxDaily ?? '');
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const busy = approve.isPending || reject.isPending || requestInfo.isPending;
@@ -55,11 +57,18 @@ function DecisionForm({
           `Duration must be between 1 hour and ${formatDuration(request.resource.maxDurationHours)}.`,
         );
       }
+      if (maxDaily !== null && dailyLimit !== '' && (dailyLimit < 1 || dailyLimit > maxDaily)) {
+        return setError(`The daily request limit must be between 1 and ${maxDaily}.`);
+      }
       approve.mutate(
         {
           id: request.id,
           permissionLevel: level,
           durationHours: hours,
+          // Only send a cap when the reviewer lowered it; otherwise the resource default applies.
+          ...(maxDaily !== null && dailyLimit !== '' && dailyLimit < maxDaily
+            ? { dailyRequestLimit: dailyLimit }
+            : {}),
           note: text.trim() || undefined,
         },
         finish('Request approved'),
@@ -119,6 +128,22 @@ function DecisionForm({
             <DurationInput value={hours} onChange={setHours} />
           </Field>
         </div>
+      )}
+      {mode === 'approve' && maxDaily !== null && (
+        <Field
+          label="Daily request limit"
+          hint={`Gateway requests per day for this person. The resource allows up to ${maxDaily}.`}
+        >
+          <TextInput
+            type="number"
+            min={1}
+            max={maxDaily}
+            value={dailyLimit}
+            onChange={(event) =>
+              setDailyLimit(event.target.value === '' ? '' : Number(event.target.value))
+            }
+          />
+        </Field>
       )}
       <Field
         label={

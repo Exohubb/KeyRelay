@@ -5,6 +5,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import {
   Building2,
+  BarChart3,
   ClipboardCheck,
   KeyRound,
   LayoutDashboard,
@@ -43,6 +44,7 @@ const NAV_SECTIONS: { heading?: string; items: NavItem[] }[] = [
       { to: '', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: 'resources', label: 'Resources', icon: Library, permission: 'resources:read' },
       { to: 'my-access', label: 'My access', icon: KeyRound, permission: 'requests:create' },
+      { to: 'usage', label: 'Usage', icon: BarChart3, permission: 'requests:create' },
     ],
   },
   {

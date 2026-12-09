@@ -8,6 +8,8 @@ import { GrantStatusBadge, RequestStatusBadge } from '@/components/ui/StatusBadg
 import { useMyGrants, type Grant } from '@/features/grants/grantsApi';
 import { useWorkspace } from '@/features/workspaces/useWorkspace';
 import { formatDate, formatDuration, formatRelative } from '@/lib/format';
+import { ApiKeyDialog } from '@/features/gateway/ApiKeyDialog';
+import { RevealCredentialDialog } from '@/features/vault/RevealCredentialDialog';
 import { MyRequestDialog } from './MyRequestDialog';
 import { RequestAccessDialog, type RequestTarget } from './RequestAccessDialog';
 import { useMyRequests, type AccessRequest } from './requestsApi';
@@ -19,6 +21,8 @@ export function MyAccessPage() {
   const requests = useMyRequests(orgId);
   const [selected, setSelected] = useState<AccessRequest | null>(null);
   const [renewTarget, setRenewTarget] = useState<RequestTarget | null>(null);
+  const [keyGrant, setKeyGrant] = useState<Grant | null>(null);
+  const [revealGrant, setRevealGrant] = useState<Grant | null>(null);
   if (!workspace) return null;
 
   const openRequestResourceIds = new Set(
@@ -82,6 +86,16 @@ export function MyAccessPage() {
                   )}
                 </div>
                 <GrantStatusBadge status={grant.status} />
+                {grant.status === 'active' && grant.mechanism === 'gateway' && (
+                  <Button size="sm" variant="primary" onClick={() => setKeyGrant(grant)}>
+                    API key
+                  </Button>
+                )}
+                {grant.status === 'active' && grant.mechanism === 'vault' && (
+                  <Button size="sm" variant="primary" onClick={() => setRevealGrant(grant)}>
+                    View credential
+                  </Button>
+                )}
                 {grant.status === 'active' &&
                   (openRequestResourceIds.has(grant.resource.id) ? (
                     <span className="text-[13px] text-ink-muted">Renewal pending</span>
@@ -145,6 +159,14 @@ export function MyAccessPage() {
         )}
       </section>
 
+      <ApiKeyDialog orgId={orgId} grant={keyGrant} onClose={() => setKeyGrant(null)} />
+      <RevealCredentialDialog
+        orgId={orgId}
+        resource={
+          revealGrant ? { id: revealGrant.resource.id, name: revealGrant.resource.name } : null
+        }
+        onClose={() => setRevealGrant(null)}
+      />
       <MyRequestDialog orgId={orgId} request={selected} onClose={() => setSelected(null)} />
       <RequestAccessDialog
         orgId={orgId}
