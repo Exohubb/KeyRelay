@@ -37,6 +37,8 @@ export interface AccessGrantRecord {
   status: GrantStatus;
   isLive: boolean;
   expiresAt: Date;
+  /** Gateway limits for this person. Set from the resource policy, optionally lowered by the approver. */
+  usageLimits?: { requestsPerMinute: number; dailyRequestLimit: number };
   grantedBy: Types.ObjectId;
   revokedBy?: Types.ObjectId;
   revokedAt?: Date;
@@ -56,6 +58,10 @@ const accessGrantSchema = new Schema<AccessGrantRecord>(
     status: { type: String, enum: GRANT_STATUSES, required: true },
     isLive: { type: Boolean, required: true },
     expiresAt: { type: Date, required: true },
+    usageLimits: {
+      type: new Schema({ requestsPerMinute: Number, dailyRequestLimit: Number }, { _id: false }),
+      default: undefined,
+    },
     grantedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     revokedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     revokedAt: Date,

@@ -29,6 +29,8 @@ export const createRenewalSchema = z.object({ durationHours, reason });
 export const approveRequestSchema = z.object({
   permissionLevel: z.string().trim().min(1).max(30).optional(),
   durationHours: durationHours.optional(),
+  /** Gateway resources only: lowers this person's daily request cap. */
+  dailyRequestLimit: z.number().int().min(1).max(100_000).optional(),
   note: note.optional(),
 });
 

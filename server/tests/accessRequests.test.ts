@@ -20,6 +20,16 @@ async function setup() {
 }
 
 describe('creating requests', () => {
+  it('tells reviewers the delivery method and the daily cap they can lower', async () => {
+    const { employee, manager, resource, base } = await setup();
+    await employee.post(`${base}/requests`, requestBody(resource.id));
+    const queue = (await manager.get(`${base}/requests/review`)).body.data;
+    expect(queue[0].resource).toMatchObject({
+      mechanism: 'gateway',
+      gatewayDailyRequestLimit: 1000,
+    });
+  });
+
   it("creates a pending request that appears in the requester's list", async () => {
     const { employee, resource, base } = await setup();
     const created = await employee.post(`${base}/requests`, requestBody(resource.id));

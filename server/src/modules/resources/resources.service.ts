@@ -13,6 +13,7 @@ import { DepartmentModel } from '../departments/department.model.js';
 import { AccessGrantModel } from '../grants/accessGrant.model.js';
 import { effectiveGrantStatus } from '../grants/grantLifecycle.js';
 import { AccessRequestModel } from '../requests/accessRequest.model.js';
+import { resourcesWithCredentials } from '../vault/credentialQueries.js';
 import { AVAILABLE_MECHANISMS } from './resource.constants.js';
 import { ResourceModel, type ResourceRecord } from './resource.model.js';
 import type {
@@ -32,10 +33,12 @@ type ResourceView = Pick<
   | 'permissionLevels'
   | 'policy'
   | 'allowedDepartmentIds'
+  | 'gateway'
+  | 'credentialRejectedAt'
   | 'status'
 >;
 
-const toPublicResource = (resource: ResourceView) => ({
+const toPublicResource = (resource: ResourceView, hasCredential: boolean) => ({
   id: resource._id.toString(),
   name: resource.name,
   description: resource.description,
@@ -46,6 +49,17 @@ const toPublicResource = (resource: ResourceView) => ({
   maxDurationHours: resource.policy.maxDurationHours,
   requiresApproval: resource.policy.requiresApproval,
   allowedDepartmentIds: resource.allowedDepartmentIds.map(String),
+  gateway: resource.gateway
+    ? {
+        provider: resource.gateway.provider,
+        allowedModels: resource.gateway.allowedModels,
+        requestsPerMinute: resource.gateway.requestsPerMinute,
+        dailyRequestLimit: resource.gateway.dailyRequestLimit,
+      }
+    : null,
+  /** False until a credential is stored: access to such a resource cannot be delivered yet. */
+  ready: hasCredential,
+  credentialRejectedAt: resource.credentialRejectedAt ?? null,
   status: resource.status,
 });
 
@@ -101,6 +115,19 @@ function assertMechanismAvailable(mechanism: string) {
   }
 }
 
+function assertGatewayConfig(mechanism: string, gateway: unknown) {
+  if (mechanism === 'gateway' && !gateway) {
+    throw validationFailed([
+      { in: 'body', path: 'gateway', message: 'choose the provider the gateway forwards to' },
+    ]);
+  }
+  if (mechanism !== 'gateway' && gateway) {
+    throw validationFailed([
+      { in: 'body', path: 'gateway', message: 'only applies to gateway resources' },
+    ]);
+  }
+}
+
 const policyFromInput = (input: { maxDurationHours: number; requiresApproval: boolean }) => ({
   maxDurationHours: input.maxDurationHours,
   requiresApproval: input.requiresApproval,
@@ -108,6 +135,7 @@ const policyFromInput = (input: { maxDurationHours: number; requiresApproval: bo
 
 export async function createResource(actor: Actor, input: CreateResourceInput) {
   assertMechanismAvailable(input.mechanism);
+  assertGatewayConfig(input.mechanism, input.gateway);
   await assertDepartmentsBelongToOrganization(actor.organizationId, input.allowedDepartmentIds);
 
   const resource = await ResourceModel.create({
@@ -120,6 +148,7 @@ export async function createResource(actor: Actor, input: CreateResourceInput) {
     permissionLevels: input.permissionLevels,
     policy: policyFromInput(input),
     allowedDepartmentIds: input.allowedDepartmentIds,
+    gateway: input.gateway,
     createdBy: actor.userId,
   }).catch((error: unknown) => {
     if ((error as { code?: number }).code === 11000) {
@@ -139,7 +168,7 @@ export async function createResource(actor: Actor, input: CreateResourceInput) {
     metadata: { name: resource.name, mechanism: resource.mechanism },
     ip: actor.ip,
   });
-  return toPublicResource(resource);
+  return toPublicResource(resource, false);
 }
 
 export async function updateResource(actor: Actor, resourceId: string, input: UpdateResourceInput) {
@@ -152,8 +181,21 @@ export async function updateResource(actor: Actor, resourceId: string, input: Up
   if (input.allowedDepartmentIds)
     await assertDepartmentsBelongToOrganization(actor.organizationId, input.allowedDepartmentIds);
 
-  const { maxDurationHours, requiresApproval, ...direct } = input;
+  const { maxDurationHours, requiresApproval, gateway, ...direct } = input;
   resource.set(direct);
+  if (gateway) {
+    if (!resource.gateway) {
+      throw validationFailed([
+        { in: 'body', path: 'gateway', message: 'only applies to gateway resources' },
+      ]);
+    }
+    resource.gateway = {
+      provider: resource.gateway.provider,
+      allowedModels: gateway.allowedModels ?? resource.gateway.allowedModels,
+      requestsPerMinute: gateway.requestsPerMinute ?? resource.gateway.requestsPerMinute,
+      dailyRequestLimit: gateway.dailyRequestLimit ?? resource.gateway.dailyRequestLimit,
+    };
+  }
   if (maxDurationHours !== undefined) resource.policy.maxDurationHours = maxDurationHours;
   if (requiresApproval !== undefined) resource.policy.requiresApproval = requiresApproval;
 
@@ -175,13 +217,15 @@ export async function updateResource(actor: Actor, resourceId: string, input: Up
     metadata: { ...input },
     ip: actor.ip,
   });
-  return toPublicResource(resource);
+  const withCredential = await resourcesWithCredentials(actor.organizationId, [resource._id]);
+  return toPublicResource(resource, withCredential.has(resource._id.toString()));
 }
 
 /** Attaches the caller's grant and open request to each resource. */
 async function withMyAccess(actor: Actor, resources: ResourceView[]) {
   const ids = resources.map((resource) => resource._id);
-  const [grants, requests] = await Promise.all([
+  const [withCredential, grants, requests] = await Promise.all([
+    resourcesWithCredentials(actor.organizationId, ids),
     AccessGrantModel.find({
       organizationId: actor.organizationId,
       userId: actor.userId,
@@ -205,7 +249,7 @@ async function withMyAccess(actor: Actor, resources: ResourceView[]) {
     const grant = grantByResource.get(resource._id.toString());
     const request = requestByResource.get(resource._id.toString());
     return {
-      ...toPublicResource(resource),
+      ...toPublicResource(resource, withCredential.has(resource._id.toString())),
       myAccess: grant
         ? {
             grantId: grant._id.toString(),

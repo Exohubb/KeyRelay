@@ -4,6 +4,7 @@
  * department restriction.
  */
 import { Schema, model, type Types } from 'mongoose';
+import { GATEWAY_PROVIDER_IDS, type GatewayProviderId } from '../../providers/gatewayProviders.js';
 import {
   ACCESS_MECHANISMS,
   RESOURCE_CATEGORIES,
@@ -26,6 +27,16 @@ export interface ResourceRecord {
   policy: { maxDurationHours: number; requiresApproval: boolean };
   /** Empty means everyone in the organization may request access. */
   allowedDepartmentIds: Types.ObjectId[];
+  /** Present only for gateway resources. */
+  gateway?: {
+    provider: GatewayProviderId;
+    /** Empty means any model the provider offers. */
+    allowedModels: string[];
+    requestsPerMinute: number;
+    dailyRequestLimit: number;
+  };
+  /** Set when the provider refused the stored credential; cleared when a new one is saved. */
+  credentialRejectedAt?: Date | null;
   status: ResourceStatus;
   createdBy: Types.ObjectId;
   createdAt: Date;
@@ -49,6 +60,19 @@ const resourceSchema = new Schema<ResourceRecord>(
       type: [{ type: Schema.Types.ObjectId, ref: 'Department' }],
       default: [],
     },
+    gateway: {
+      type: new Schema(
+        {
+          provider: { type: String, enum: GATEWAY_PROVIDER_IDS, required: true },
+          allowedModels: { type: [String], default: [] },
+          requestsPerMinute: { type: Number, required: true, min: 1 },
+          dailyRequestLimit: { type: Number, required: true, min: 1 },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+    credentialRejectedAt: { type: Date, default: null },
     status: { type: String, enum: RESOURCE_STATUSES, default: 'active', required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },

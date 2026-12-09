@@ -15,7 +15,7 @@ export async function presentRequests(requests: AccessRequestRecord[]) {
       .select('name email')
       .lean(),
     ResourceModel.find({ _id: { $in: requests.map((r) => r.resourceId) } })
-      .select('name provider policy permissionLevels')
+      .select('name provider policy permissionLevels mechanism gateway')
       .lean(),
   ]);
   const userById = new Map(users.map((u) => [u._id.toString(), u]));
@@ -38,6 +38,8 @@ export async function presentRequests(requests: AccessRequestRecord[]) {
         provider: resource?.provider ?? null,
         permissionLevels: resource?.permissionLevels ?? [],
         maxDurationHours: resource?.policy.maxDurationHours ?? 0,
+        mechanism: resource?.mechanism ?? 'vault',
+        gatewayDailyRequestLimit: resource?.gateway?.dailyRequestLimit ?? null,
       },
       requester: {
         id: request.requesterId.toString(),

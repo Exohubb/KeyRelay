@@ -9,7 +9,7 @@ import type { Types } from 'mongoose';
 import { conflict, forbidden, notFound, validationFailed } from '../../shared/errors.js';
 import type { Actor } from '../../shared/requestContext.js';
 import { recordAudit } from '../audit/audit.service.js';
-import { createGrant, extendGrant } from '../grants/grants.service.js';
+import { createGrant, extendGrant, usageLimitsFor } from '../grants/grants.service.js';
 import { ResourceModel, type ResourceRecord } from '../resources/resource.model.js';
 import {
   AccessRequestModel,
@@ -57,6 +57,7 @@ interface Decision {
   permissionLevel: string;
   durationHours: number;
   note?: string | undefined;
+  dailyRequestLimit?: number | undefined;
   automatic: boolean;
 }
 
@@ -97,12 +98,16 @@ async function approveWithClaim(
             request.renewsGrantId,
             decision.durationHours,
             decision.permissionLevel,
+            decision.dailyRequestLimit === undefined
+              ? undefined
+              : usageLimitsFor(resource, decision.dailyRequestLimit),
           )
         : await createGrant({
             request,
             resource,
             permissionLevel: decision.permissionLevel,
             durationHours: decision.durationHours,
+            dailyRequestLimit: decision.dailyRequestLimit,
             grantedBy: decision.decidedBy,
           });
 
@@ -158,10 +163,30 @@ export async function approveRequest(actor: Actor, requestId: string, input: App
     ]);
   }
 
+  if (input.dailyRequestLimit !== undefined && !resource.gateway) {
+    throw validationFailed([
+      { in: 'body', path: 'dailyRequestLimit', message: 'only applies to gateway resources' },
+    ]);
+  }
+  if (
+    resource.gateway &&
+    input.dailyRequestLimit !== undefined &&
+    input.dailyRequestLimit > resource.gateway.dailyRequestLimit
+  ) {
+    throw validationFailed([
+      {
+        in: 'body',
+        path: 'dailyRequestLimit',
+        message: `cannot exceed ${resource.gateway.dailyRequestLimit} requests per day for this resource`,
+      },
+    ]);
+  }
+
   await approveWithClaim(actor, request, resource, {
     decidedBy: actor.userId,
     permissionLevel,
     durationHours,
+    dailyRequestLimit: input.dailyRequestLimit,
     note: input.note,
     automatic: false,
   });

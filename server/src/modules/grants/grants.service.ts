@@ -10,6 +10,7 @@ import type { Actor } from '../../shared/requestContext.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { getManagedUserIds } from '../requests/reviewScope.js';
 import { ResourceModel, type ResourceRecord } from '../resources/resource.model.js';
+import { revokeKeysForGrant } from '../gateway/virtualKeys.service.js';
 import { UserModel } from '../users/user.model.js';
 import {
   AccessGrantModel,
@@ -63,10 +64,27 @@ export async function findLiveGrant(
 
 interface NewGrantInput {
   request: { _id: Types.ObjectId; organizationId: Types.ObjectId; requesterId: Types.ObjectId };
-  resource: Pick<ResourceRecord, '_id' | 'mechanism'>;
+  resource: Pick<ResourceRecord, '_id' | 'mechanism' | 'gateway'>;
   permissionLevel: string;
+  /** Optional approver-chosen daily cap for gateway resources, never above the resource maximum. */
+  dailyRequestLimit?: number | undefined;
   durationHours: number;
   grantedBy: Types.ObjectId;
+}
+
+/** Gateway limits for a grant: the resource defaults, with the daily cap optionally lowered. */
+export function usageLimitsFor(
+  resource: Pick<ResourceRecord, 'gateway'>,
+  dailyRequestLimit?: number,
+): { requestsPerMinute: number; dailyRequestLimit: number } | undefined {
+  if (!resource.gateway) return undefined;
+  return {
+    requestsPerMinute: resource.gateway.requestsPerMinute,
+    dailyRequestLimit: Math.min(
+      dailyRequestLimit ?? resource.gateway.dailyRequestLimit,
+      resource.gateway.dailyRequestLimit,
+    ),
+  };
 }
 
 /** Creates the grant for an approved request. Retrying the same request returns the same grant. */
@@ -83,6 +101,7 @@ export async function createGrant(input: NewGrantInput) {
       mechanism: resource.mechanism,
       // Vault and gateway access is delivered by KeyRelay itself, so it is active immediately.
       status: 'active',
+      usageLimits: usageLimitsFor(resource, input.dailyRequestLimit),
       isLive: true,
       expiresAt: addHours(new Date(), input.durationHours),
       grantedBy: input.grantedBy,
@@ -101,6 +120,7 @@ export async function extendGrant(
   grantId: Types.ObjectId,
   durationHours: number,
   permissionLevel: string,
+  usageLimits?: { requestsPerMinute: number; dailyRequestLimit: number },
 ) {
   const now = new Date();
   const current = await AccessGrantModel.findOne({
@@ -116,7 +136,7 @@ export async function extendGrant(
   );
   const extended = await AccessGrantModel.findOneAndUpdate(
     { _id: grantId, status: 'active', expiresAt: { $gt: now } },
-    { expiresAt: newExpiry, permissionLevel },
+    { expiresAt: newExpiry, permissionLevel, ...(usageLimits ? { usageLimits } : {}) },
     { returnDocument: 'after' },
   );
   if (!extended) throw conflict('This access is no longer active, so it cannot be renewed.');
@@ -271,6 +291,8 @@ export async function revokeGrant(actor: Actor, grantId: string, reason: string 
     throw conflict('This access has already expired.');
   }
 
+  // The grant is the source of truth, but disabling the key as well makes the change visible in key lists.
+  await revokeKeysForGrant(revoked._id, actor.userId);
   await recordAudit({
     organizationId: actor.organizationId,
     actorUserId: actor.userId,

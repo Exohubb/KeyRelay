@@ -11,21 +11,29 @@ import { grantsRouter } from '../grants/grants.routes.js';
 import { orgInvitationsRouter } from '../invitations/invitations.routes.js';
 import { membersRouter } from '../members/members.routes.js';
 import { requestsRouter } from '../requests/requests.routes.js';
-import { resourcesRouter } from '../resources/resources.routes.js';
+import { createResourcesRouter } from '../resources/resources.routes.js';
+import { keysRouter } from '../gateway/keys.routes.js';
+import { usageRouter } from '../usage/usage.routes.js';
+import type { AppDeps } from '../../appDeps.js';
 import { create, show } from './organization.controller.js';
 import { createOrganizationSchema } from './organization.schemas.js';
 
-const tenantRouter = Router({ mergeParams: true });
-tenantRouter.use(requireTenant);
-tenantRouter.get('/', show);
-tenantRouter.use('/members', membersRouter);
-tenantRouter.use('/invitations', orgInvitationsRouter);
-tenantRouter.use('/departments', departmentsRouter);
-tenantRouter.use('/resources', resourcesRouter);
-tenantRouter.use('/requests', requestsRouter);
-tenantRouter.use('/grants', grantsRouter);
+export function createOrganizationsRouter(deps: AppDeps): Router {
+  const tenantRouter = Router({ mergeParams: true });
+  tenantRouter.use(requireTenant);
+  tenantRouter.get('/', show);
+  tenantRouter.use('/members', membersRouter);
+  tenantRouter.use('/invitations', orgInvitationsRouter);
+  tenantRouter.use('/departments', departmentsRouter);
+  tenantRouter.use('/resources', createResourcesRouter(deps));
+  tenantRouter.use('/requests', requestsRouter);
+  tenantRouter.use('/grants', grantsRouter);
+  tenantRouter.use('/keys', keysRouter);
+  tenantRouter.use('/usage', usageRouter);
 
-export const organizationsRouter = Router();
-organizationsRouter.use(requireAuth);
-organizationsRouter.post('/', validateRequest({ body: createOrganizationSchema }), create);
-organizationsRouter.use('/:orgId', tenantRouter);
+  const organizationsRouter = Router();
+  organizationsRouter.use(requireAuth);
+  organizationsRouter.post('/', validateRequest({ body: createOrganizationSchema }), create);
+  organizationsRouter.use('/:orgId', tenantRouter);
+  return organizationsRouter;
+}

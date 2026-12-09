@@ -10,6 +10,7 @@ import { AccessGrantModel } from '../grants/accessGrant.model.js';
 import { findLiveGrant } from '../grants/grants.service.js';
 import { ResourceModel, type ResourceRecord } from '../resources/resource.model.js';
 import { canRequestResource, getVisibleResource } from '../resources/resources.service.js';
+import { hasCredential } from '../vault/credentialQueries.js';
 import {
   AccessRequestModel,
   OPEN_REQUEST_STATUSES,
@@ -90,6 +91,11 @@ export async function createRequest(actor: Actor, input: CreateRequestInput) {
   if (resource.status !== 'active') throw notFound('Resource');
   if (!canRequestResource(actor, resource)) throw notFound('Resource');
   assertWithinPolicy(resource, input.permissionLevel, input.durationHours);
+  if (!(await hasCredential(actor.organizationId, resource._id))) {
+    throw conflict(
+      'This resource is not set up yet, so access cannot be requested. Ask an admin to finish setting it up.',
+    );
+  }
 
   const liveGrant = await findLiveGrant(actor.organizationId, actor.userId, resource._id);
   if (liveGrant)

@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { requirePermission } from '../../shared/middleware/tenant.js';
 import { validateRequest } from '../../shared/middleware/validateRequest.js';
+import { grantKeysRouter } from '../gateway/keys.routes.js';
 import { renew } from '../requests/requests.controller.js';
 import { createRenewalSchema, grantParamsSchema } from '../requests/requests.schemas.js';
 import { listAll, listMine, revoke } from './grants.controller.js';
@@ -30,3 +31,4 @@ grantsRouter.post(
   validateRequest({ params: grantParamsSchema, body: createRenewalSchema }),
   renew,
 );
+grantsRouter.use('/:grantId/keys', grantKeysRouter);
