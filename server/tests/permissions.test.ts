@@ -22,8 +22,24 @@ describe('hasPermission', () => {
   });
 
   it('lists the permissions of a role consistently with hasPermission', () => {
-    expect(permissionsForRole('employee')).toEqual(['departments:read']);
-    expect(permissionsForRole('manager')).toEqual(['members:read', 'departments:read']);
-    expect(permissionsForRole('admin')).toHaveLength(5);
+    for (const role of ['admin', 'manager', 'employee'] as const) {
+      const listed = permissionsForRole(role);
+      expect(listed.every((permission) => hasPermission(role, permission))).toBe(true);
+    }
+    expect(permissionsForRole('employee')).toEqual([
+      'departments:read',
+      'resources:read',
+      'requests:create',
+    ]);
+    expect(permissionsForRole('manager')).toContain('requests:review');
+    expect(permissionsForRole('employee')).not.toContain('requests:review');
+    expect(permissionsForRole('employee')).not.toContain('grants:manage');
+  });
+
+  it('keeps resource management and approvals separate', () => {
+    expect(hasPermission('admin', 'resources:manage')).toBe(true);
+    expect(hasPermission('manager', 'resources:manage')).toBe(false);
+    expect(hasPermission('manager', 'requests:review')).toBe(true);
+    expect(hasPermission('manager', 'grants:manage')).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ import { createWorkspace } from './helpers/testClient.js';
 import { useTestDatabase } from './helpers/testDatabase.js';
 
 useTestDatabase();
-const app = createApp({ authAttemptLimit: 1000 });
+const app = createApp({ authAttemptLimit: 1000, requestsPerMinute: 100_000 });
 
 describe('audit log', () => {
   it('records organization, invitation and department events with the actor', async () => {

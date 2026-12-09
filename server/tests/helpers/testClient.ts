@@ -68,3 +68,80 @@ export async function addMember(
   if (accepted.status !== 200) throw new Error(`accept failed: ${JSON.stringify(accepted.body)}`);
   return member;
 }
+
+export interface TestResourceOverrides {
+  name?: string;
+  description?: string;
+  mechanism?: 'vault' | 'gateway' | 'direct';
+  permissionLevels?: string[];
+  maxDurationHours?: number;
+  requiresApproval?: boolean;
+  allowedDepartmentIds?: string[];
+}
+
+export async function createResource(
+  admin: TestClient,
+  orgId: string,
+  overrides: TestResourceOverrides = {},
+) {
+  const response = await admin.post(`/orgs/${orgId}/resources`, {
+    name: 'Gemini API',
+    description: 'Shared Gemini key for prototypes',
+    category: 'ai',
+    provider: 'Google',
+    mechanism: 'gateway',
+    permissionLevels: ['read', 'write'],
+    maxDurationHours: 24 * 7,
+    requiresApproval: true,
+    allowedDepartmentIds: [],
+    ...overrides,
+  });
+  if (response.status !== 201) throw new Error(`resource failed: ${JSON.stringify(response.body)}`);
+  return response.body.data as { id: string; permissionLevels: string[] };
+}
+
+export const requestBody = (resourceId: string, overrides: Record<string, unknown> = {}) => ({
+  resourceId,
+  permissionLevel: 'read',
+  durationHours: 24,
+  reason: 'Prototype work for the Q3 launch',
+  ...overrides,
+});
+
+/**
+ * Standard fixture: an admin, an Engineering department managed by `manager`, an `employee` in it,
+ * and a second manager and employee in a separate Sales department.
+ */
+export async function createTeam(app: Express) {
+  const { admin, orgId } = await createWorkspace(app);
+  const manager = await addMember(app, admin, orgId, 'mia@acme.test', 'manager', 'Mia Manager');
+  const employee = await addMember(app, admin, orgId, 'eli@acme.test', 'employee', 'Eli Employee');
+  const salesManager = await addMember(app, admin, orgId, 'sam@acme.test', 'manager', 'Sam Sales');
+  const salesEmployee = await addMember(
+    app,
+    admin,
+    orgId,
+    'sue@acme.test',
+    'employee',
+    'Sue Seller',
+  );
+
+  const engineering = (
+    await admin.post(`/orgs/${orgId}/departments`, {
+      name: 'Engineering',
+      managerIds: [manager.userId],
+    })
+  ).body.data;
+  const sales = (
+    await admin.post(`/orgs/${orgId}/departments`, {
+      name: 'Sales',
+      managerIds: [salesManager.userId],
+    })
+  ).body.data;
+  await admin.patch(`/orgs/${orgId}/members/${employee.userId}`, { departmentId: engineering.id });
+  await admin.patch(`/orgs/${orgId}/members/${manager.userId}`, { departmentId: engineering.id });
+  await admin.patch(`/orgs/${orgId}/members/${salesEmployee.userId}`, { departmentId: sales.id });
+  await admin.patch(`/orgs/${orgId}/members/${salesManager.userId}`, { departmentId: sales.id });
+
+  return { admin, orgId, manager, employee, salesManager, salesEmployee, engineering, sales };
+}

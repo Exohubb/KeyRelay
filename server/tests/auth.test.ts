@@ -10,7 +10,7 @@ import { TestClient } from './helpers/testClient.js';
 import { useTestDatabase } from './helpers/testDatabase.js';
 
 useTestDatabase();
-const app = createApp({ authAttemptLimit: 1000 });
+const app = createApp({ authAttemptLimit: 1000, requestsPerMinute: 100_000 });
 
 describe('sign up', () => {
   it('creates an account, stores only a password hash and starts a secure session', async () => {

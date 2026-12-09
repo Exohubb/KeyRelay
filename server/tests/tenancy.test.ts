@@ -8,7 +8,7 @@ import { addMember, createWorkspace, TestClient } from './helpers/testClient.js'
 import { useTestDatabase } from './helpers/testDatabase.js';
 
 useTestDatabase();
-const app = createApp({ authAttemptLimit: 1000 });
+const app = createApp({ authAttemptLimit: 1000, requestsPerMinute: 100_000 });
 
 describe('tenant isolation', () => {
   it('makes the creator an admin of the new organization', async () => {

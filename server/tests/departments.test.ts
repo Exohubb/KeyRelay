@@ -7,7 +7,7 @@ import { addMember, createWorkspace } from './helpers/testClient.js';
 import { useTestDatabase } from './helpers/testDatabase.js';
 
 useTestDatabase();
-const app = createApp({ authAttemptLimit: 1000 });
+const app = createApp({ authAttemptLimit: 1000, requestsPerMinute: 100_000 });
 
 describe('departments', () => {
   it('creates, renames and lists departments with managers', async () => {

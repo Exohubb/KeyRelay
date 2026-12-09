@@ -7,8 +7,11 @@ import { requireTenant } from '../../shared/middleware/tenant.js';
 import { validateRequest } from '../../shared/middleware/validateRequest.js';
 import { requireAuth } from '../auth/requireAuth.js';
 import { departmentsRouter } from '../departments/departments.routes.js';
+import { grantsRouter } from '../grants/grants.routes.js';
 import { orgInvitationsRouter } from '../invitations/invitations.routes.js';
 import { membersRouter } from '../members/members.routes.js';
+import { requestsRouter } from '../requests/requests.routes.js';
+import { resourcesRouter } from '../resources/resources.routes.js';
 import { create, show } from './organization.controller.js';
 import { createOrganizationSchema } from './organization.schemas.js';
 
@@ -18,6 +21,9 @@ tenantRouter.get('/', show);
 tenantRouter.use('/members', membersRouter);
 tenantRouter.use('/invitations', orgInvitationsRouter);
 tenantRouter.use('/departments', departmentsRouter);
+tenantRouter.use('/resources', resourcesRouter);
+tenantRouter.use('/requests', requestsRouter);
+tenantRouter.use('/grants', grantsRouter);
 
 export const organizationsRouter = Router();
 organizationsRouter.use(requireAuth);

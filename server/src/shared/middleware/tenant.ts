@@ -25,6 +25,7 @@ export const requireTenant: RequestHandler = async (req, _res, next) => {
     organizationId: membership.organizationId,
     membershipId: membership._id,
     role: membership.role,
+    departmentId: membership.departmentId ?? null,
   };
   next();
 };

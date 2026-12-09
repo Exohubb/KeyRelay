@@ -5,13 +5,12 @@
 import type { Types } from 'mongoose';
 import { conflict, notFound } from '../../shared/errors.js';
 import { toSkipLimit } from '../../shared/pagination.js';
+import { escapeRegex } from '../../shared/regex.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { DepartmentModel } from '../departments/department.model.js';
 import { UserModel } from '../users/user.model.js';
 import { MembershipModel } from './membership.model.js';
 import type { ListMembersQuery, UpdateMemberInput } from './members.schemas.js';
-
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export async function listMembers(organizationId: Types.ObjectId, query: ListMembersQuery) {
   const filter: Record<string, unknown> = { organizationId, status: 'active' };

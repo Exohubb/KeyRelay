@@ -19,6 +19,8 @@ import { logger } from './shared/logger.js';
 export interface AppOptions {
   /** Sign-in and sign-up attempts allowed per IP in 15 minutes. */
   authAttemptLimit?: number;
+  /** Requests allowed per IP per minute across the whole API. */
+  requestsPerMinute?: number;
 }
 
 export function createApp(options: AppOptions = {}): express.Express {
@@ -33,7 +35,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use(
     rateLimit({
       windowMs: 60_000,
-      limit: 300,
+      limit: options.requestsPerMinute ?? 300,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
       message: {

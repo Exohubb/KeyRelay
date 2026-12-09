@@ -16,6 +16,7 @@ declare global {
         organizationId: Types.ObjectId;
         membershipId: Types.ObjectId;
         role: Role;
+        departmentId: Types.ObjectId | null;
       };
     }
   }

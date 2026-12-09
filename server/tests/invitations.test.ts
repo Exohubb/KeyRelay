@@ -9,7 +9,7 @@ import { createWorkspace, TestClient } from './helpers/testClient.js';
 import { useTestDatabase } from './helpers/testDatabase.js';
 
 useTestDatabase();
-const app = createApp({ authAttemptLimit: 1000 });
+const app = createApp({ authAttemptLimit: 1000, requestsPerMinute: 100_000 });
 
 const tokenFrom = (inviteUrl: string) => inviteUrl.split('/invite/')[1] as string;
 
