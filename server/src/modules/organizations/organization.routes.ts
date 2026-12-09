@@ -1,0 +1,25 @@
+/**
+ * Organization routes. Everything under /orgs/:orgId requires an active membership
+ * (tenant isolation) and then applies per-route permissions.
+ */
+import { Router } from 'express';
+import { requireTenant } from '../../shared/middleware/tenant.js';
+import { validateRequest } from '../../shared/middleware/validateRequest.js';
+import { requireAuth } from '../auth/requireAuth.js';
+import { departmentsRouter } from '../departments/departments.routes.js';
+import { orgInvitationsRouter } from '../invitations/invitations.routes.js';
+import { membersRouter } from '../members/members.routes.js';
+import { create, show } from './organization.controller.js';
+import { createOrganizationSchema } from './organization.schemas.js';
+
+const tenantRouter = Router({ mergeParams: true });
+tenantRouter.use(requireTenant);
+tenantRouter.get('/', show);
+tenantRouter.use('/members', membersRouter);
+tenantRouter.use('/invitations', orgInvitationsRouter);
+tenantRouter.use('/departments', departmentsRouter);
+
+export const organizationsRouter = Router();
+organizationsRouter.use(requireAuth);
+organizationsRouter.post('/', validateRequest({ body: createOrganizationSchema }), create);
+organizationsRouter.use('/:orgId', tenantRouter);

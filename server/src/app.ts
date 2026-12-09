@@ -9,11 +9,19 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { invitationTokenRouter } from './modules/invitations/invitations.routes.js';
+import { organizationsRouter } from './modules/organizations/organization.routes.js';
 import { errorHandler, notFoundHandler } from './shared/middleware/errorHandler.js';
 import { logger } from './shared/logger.js';
 
-export function createApp(): express.Express {
+export interface AppOptions {
+  /** Sign-in and sign-up attempts allowed per IP in 15 minutes. */
+  authAttemptLimit?: number;
+}
+
+export function createApp(options: AppOptions = {}): express.Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -37,6 +45,9 @@ export function createApp(): express.Express {
   app.use(cookieParser());
 
   app.use('/api/v1/health', healthRouter);
+  app.use('/api/v1/auth', createAuthRouter({ attemptLimit: options.authAttemptLimit ?? 20 }));
+  app.use('/api/v1/orgs', organizationsRouter);
+  app.use('/api/v1/invitations', invitationTokenRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
