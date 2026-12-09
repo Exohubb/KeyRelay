@@ -10,9 +10,7 @@ import { router } from './router';
 
 export function App() {
   const { theme } = useTheme();
-  const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000 } } }),
-  );
+  const [queryClient] = useState(() => new QueryClient());
 
   return (
     <QueryClientProvider client={queryClient}>

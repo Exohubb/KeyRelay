@@ -9,6 +9,10 @@ import { SignupPage } from '@/features/auth/SignupPage';
 import { DepartmentsPage } from '@/features/departments/DepartmentsPage';
 import { InvitePage } from '@/features/invitations/InvitePage';
 import { PeoplePage } from '@/features/members/PeoplePage';
+import { ActiveAccessPage } from '@/features/grants/ActiveAccessPage';
+import { ApprovalsPage } from '@/features/requests/ApprovalsPage';
+import { MyAccessPage } from '@/features/requests/MyAccessPage';
+import { ResourcesPage } from '@/features/resources/ResourcesPage';
 import { OverviewPage } from '@/features/overview/OverviewPage';
 import { HomeRedirect } from '@/features/workspaces/HomeRedirect';
 import { OnboardingPage } from '@/features/workspaces/OnboardingPage';
@@ -29,10 +33,29 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <OverviewPage /> },
           {
+            element: <RequirePermission permission="resources:read" />,
+            children: [{ path: 'resources', element: <ResourcesPage /> }],
+          },
+          {
+            element: <RequirePermission permission="requests:create" />,
+            children: [{ path: 'my-access', element: <MyAccessPage /> }],
+          },
+          {
+            element: <RequirePermission permission="requests:review" />,
+            children: [{ path: 'approvals', element: <ApprovalsPage /> }],
+          },
+          {
+            element: <RequirePermission permission="grants:manage" />,
+            children: [{ path: 'active-access', element: <ActiveAccessPage /> }],
+          },
+          {
             element: <RequirePermission permission="members:read" />,
             children: [{ path: 'people', element: <PeoplePage /> }],
           },
-          { path: 'departments', element: <DepartmentsPage /> },
+          {
+            element: <RequirePermission permission="departments:manage" />,
+            children: [{ path: 'departments', element: <DepartmentsPage /> }],
+          },
         ],
       },
     ],

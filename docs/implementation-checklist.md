@@ -21,10 +21,10 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done and verified, `[!]` blocked
 
 ## Phase 3: Catalog and requests
 
-- [ ] Resources and policies
-- [ ] Access requests, approvals, needs-info
-- [ ] Grants with expiry checks
-- [ ] Renewal requests
+- [x] Resources and policies
+- [x] Access requests, approvals, needs-info
+- [x] Grants with expiry checks
+- [x] Renewal requests
 
 ## Phase 4: Vault and gateway
 

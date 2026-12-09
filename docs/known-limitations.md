@@ -15,3 +15,13 @@ This list is kept current as features are built. It describes what the software 
 
 - **Member lists are capped for pickers.** The department manager picker loads up to 100 members.
 - **Manager visibility is workspace-wide.** Managers can read the full member list. Narrowing it to their own departments is planned with access requests.
+
+## Access requests and grants
+
+- **No self-approval.** Nobody can approve their own request, including admins, so a workspace needs a second admin to approve an admin's request. Resources that do not require approval grant access immediately.
+- **Managers act on departments, not individuals.** A manager reviews requests from members of the departments they manage. A person with no department has no manager and can only be reviewed by an admin.
+- **Renewal only for active access.** Expired or revoked access needs a new request, not a renewal.
+- **Only vault and gateway resources can be created.** Direct provider access (GitHub) is rejected by the API until its adapter exists. Granted access is an entitlement recorded in KeyRelay. Credential retrieval and virtual keys arrive with the vault and gateway.
+- **Expired grants are cleaned up lazily.** Expiry is enforced on every access check from `expiresAt`. A grant's stored status changes to `expired` when the same person's slot is next needed, until the background worker is added.
+- **Revocation of vault access does not invalidate a copied credential.** The revoke dialog says so. Rotate the credential at the provider when needed.
+- **No notifications yet.** Reviewers see a count in the sidebar and requesters see status on the Overview and My access pages. Push or email notifications are planned.

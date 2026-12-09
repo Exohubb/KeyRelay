@@ -81,3 +81,12 @@ requested -> approved -> provisioning -> active -> expired
 `pending` -> `approved` | `rejected` | `needs_info` | `cancelled`. `needs_info` returns to `pending` when the requester replies.
 
 A partial unique index allows only one open request per user, resource and organization, which prevents duplicates from double clicks and concurrent calls.
+
+## Approval rules (implemented)
+
+- A request needs a reviewer other than its requester. Admins can review anyone's request except their own. Managers can review requests from members of departments they manage.
+- Reviewers can approve with a different permission level or a shorter duration, within the resource policy. They can also reject (a reason is required) or ask a question, which returns the request to the requester until they reply.
+- A request moves out of the open state with a single conditional update, so concurrent decisions cannot both succeed.
+- One open request and one live grant are allowed per person and resource, enforced by partial unique indexes.
+- A renewal extends the existing grant. The new end time is the later of the current end time and the approval time plus the approved duration, so approval never shortens access.
+- A resource can be limited to specific departments. People outside them cannot see it or request it.

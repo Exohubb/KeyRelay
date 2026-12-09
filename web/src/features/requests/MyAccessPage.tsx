@@ -1,0 +1,156 @@
+/**
+ * "My access": the person's grants (active, expired, revoked) and the status of their requests.
+ */
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/StateViews';
+import { GrantStatusBadge, RequestStatusBadge } from '@/components/ui/StatusBadges';
+import { useMyGrants, type Grant } from '@/features/grants/grantsApi';
+import { useWorkspace } from '@/features/workspaces/useWorkspace';
+import { formatDate, formatDuration, formatRelative } from '@/lib/format';
+import { MyRequestDialog } from './MyRequestDialog';
+import { RequestAccessDialog, type RequestTarget } from './RequestAccessDialog';
+import { useMyRequests, type AccessRequest } from './requestsApi';
+
+export function MyAccessPage() {
+  const workspace = useWorkspace();
+  const orgId = workspace?.organizationId ?? '';
+  const grants = useMyGrants(orgId);
+  const requests = useMyRequests(orgId);
+  const [selected, setSelected] = useState<AccessRequest | null>(null);
+  const [renewTarget, setRenewTarget] = useState<RequestTarget | null>(null);
+  if (!workspace) return null;
+
+  const openRequestResourceIds = new Set(
+    (requests.data ?? [])
+      .filter((r) => r.status === 'pending' || r.status === 'needs_info')
+      .map((r) => r.resource.id),
+  );
+  const renew = (grant: Grant) =>
+    setRenewTarget({
+      kind: 'renewal',
+      grantId: grant.id,
+      resourceName: grant.resource.name,
+      permissionLevel: grant.permissionLevel,
+      maxDurationHours: grant.resource.maxDurationHours,
+    });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-xl font-semibold tracking-tight">My access</h1>
+        <p className="text-ink-muted">Your access to resources and the requests behind it.</p>
+      </header>
+
+      <section
+        aria-labelledby="grants-heading"
+        className="rounded-panel border border-border bg-surface"
+      >
+        <h2 id="grants-heading" className="border-b border-border px-4 py-3 font-medium">
+          Access
+        </h2>
+        {grants.isPending ? (
+          <TableSkeleton rows={2} />
+        ) : grants.error ? (
+          <ErrorState error={grants.error} onRetry={() => void grants.refetch()} />
+        ) : grants.data.length === 0 ? (
+          <EmptyState
+            title="No access yet"
+            description="Request access from the Resources page. Approved access appears here."
+          />
+        ) : (
+          <ul>
+            {grants.data.map((grant) => (
+              <li
+                key={grant.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3 last:border-0"
+              >
+                <div className="min-w-0 flex-1 basis-48">
+                  <div className="font-medium">{grant.resource.name}</div>
+                  <div className="text-[13px] text-ink-muted">
+                    {grant.permissionLevel} ·{' '}
+                    {grant.status === 'active'
+                      ? `ends ${formatRelative(grant.expiresAt)} (${formatDate(grant.expiresAt)})`
+                      : grant.status === 'revoked'
+                        ? `revoked ${grant.revokedAt ? formatDate(grant.revokedAt) : ''}`
+                        : `ended ${formatDate(grant.expiresAt)}`}
+                  </div>
+                  {grant.status === 'revoked' && grant.revocationReason && (
+                    <div className="text-[13px] text-ink-muted">
+                      Reason: {grant.revocationReason}
+                    </div>
+                  )}
+                </div>
+                <GrantStatusBadge status={grant.status} />
+                {grant.status === 'active' &&
+                  (openRequestResourceIds.has(grant.resource.id) ? (
+                    <span className="text-[13px] text-ink-muted">Renewal pending</span>
+                  ) : (
+                    <Button size="sm" onClick={() => renew(grant)}>
+                      Renew
+                    </Button>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section
+        aria-labelledby="requests-heading"
+        className="rounded-panel border border-border bg-surface"
+      >
+        <h2 id="requests-heading" className="border-b border-border px-4 py-3 font-medium">
+          Requests
+        </h2>
+        {requests.isPending ? (
+          <TableSkeleton rows={3} />
+        ) : requests.error ? (
+          <ErrorState error={requests.error} onRetry={() => void requests.refetch()} />
+        ) : requests.data.length === 0 ? (
+          <EmptyState
+            title="No requests yet"
+            description="Requests you send are listed here with their status."
+          />
+        ) : (
+          <ul>
+            {requests.data.map((request) => (
+              <li
+                key={request.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3 last:border-0"
+              >
+                <div className="min-w-0 flex-1 basis-48">
+                  <div className="font-medium">
+                    {request.resource.name}
+                    {request.type === 'renewal' && (
+                      <span className="font-normal text-ink-muted"> · renewal</span>
+                    )}
+                  </div>
+                  <div className="text-[13px] text-ink-muted">
+                    {request.permissionLevel} for {formatDuration(request.durationHours)} · sent{' '}
+                    {formatDate(request.createdAt)}
+                  </div>
+                </div>
+                <RequestStatusBadge status={request.status} />
+                <Button
+                  size="sm"
+                  variant={request.status === 'needs_info' ? 'primary' : 'secondary'}
+                  onClick={() => setSelected(request)}
+                >
+                  {request.status === 'needs_info' ? 'Reply' : 'View'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <MyRequestDialog orgId={orgId} request={selected} onClose={() => setSelected(null)} />
+      <RequestAccessDialog
+        orgId={orgId}
+        target={renewTarget}
+        onClose={() => setRenewTarget(null)}
+      />
+    </div>
+  );
+}
