@@ -1,0 +1,109 @@
+/*
+ * KeyRelay design tokens.
+ * Warm neutral surfaces, near-black ink and one verdigris accent. Status colors are always
+ * paired with an icon and a label in the UI, never used as the only signal.
+ * Components use the semantic names (canvas, surface, ink, accent), not raw colors.
+ */
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --kr-canvas: #f7f6f3;
+  --kr-surface: #ffffff;
+  --kr-subtle: #efede8;
+  --kr-border: #e3e0d9;
+  --kr-border-strong: #cdc9bf;
+  --kr-ink: #1b1d1f;
+  --kr-ink-muted: #5d6166;
+  --kr-ink-faint: #82868b;
+  --kr-accent: #1f6f68;
+  --kr-accent-hover: #185a54;
+  --kr-accent-soft: #e2f0ee;
+  --kr-accent-ink: #ffffff;
+  --kr-success: #2b7a34;
+  --kr-success-soft: #e5f3e6;
+  --kr-warning: #9a5a06;
+  --kr-warning-soft: #fbf0dc;
+  --kr-danger: #b42318;
+  --kr-danger-soft: #fde8e6;
+  --kr-info: #3b5b8c;
+  --kr-info-soft: #e6edf7;
+}
+
+.dark {
+  --kr-canvas: #111314;
+  --kr-surface: #181b1c;
+  --kr-subtle: #1f2325;
+  --kr-border: #2a2f31;
+  --kr-border-strong: #3a4144;
+  --kr-ink: #ecebe7;
+  --kr-ink-muted: #a2a7aa;
+  --kr-ink-faint: #7a7f82;
+  --kr-accent: #4fb3a9;
+  --kr-accent-hover: #66c4ba;
+  --kr-accent-soft: #16302d;
+  --kr-accent-ink: #08201d;
+  --kr-success: #6fc27a;
+  --kr-success-soft: #14281a;
+  --kr-warning: #e0a14a;
+  --kr-warning-soft: #2e2210;
+  --kr-danger: #f0877d;
+  --kr-danger-soft: #331a17;
+  --kr-info: #8fb0e0;
+  --kr-info-soft: #17212f;
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
+  --color-canvas: var(--kr-canvas);
+  --color-surface: var(--kr-surface);
+  --color-subtle: var(--kr-subtle);
+  --color-border: var(--kr-border);
+  --color-border-strong: var(--kr-border-strong);
+  --color-ink: var(--kr-ink);
+  --color-ink-muted: var(--kr-ink-muted);
+  --color-ink-faint: var(--kr-ink-faint);
+  --color-accent: var(--kr-accent);
+  --color-accent-hover: var(--kr-accent-hover);
+  --color-accent-soft: var(--kr-accent-soft);
+  --color-accent-ink: var(--kr-accent-ink);
+  --color-success: var(--kr-success);
+  --color-success-soft: var(--kr-success-soft);
+  --color-warning: var(--kr-warning);
+  --color-warning-soft: var(--kr-warning-soft);
+  --color-danger: var(--kr-danger);
+  --color-danger-soft: var(--kr-danger-soft);
+  --color-info: var(--kr-info);
+  --color-info-soft: var(--kr-info-soft);
+  --radius-control: 6px;
+  --radius-panel: 8px;
+}
+
+@layer base {
+  html {
+    font-size: 14px;
+    background: var(--kr-canvas);
+    color: var(--kr-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 2px solid var(--kr-accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
