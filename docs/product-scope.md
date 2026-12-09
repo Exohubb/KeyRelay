@@ -1,0 +1,83 @@
+# Product scope
+
+KeyRelay lets a company grant access to resources without sharing raw secrets. This document fixes the MVP so that the project can be finished and demonstrated within the assessment deadline.
+
+## Problem
+
+Teams share API keys and repository access through chat and email. There is no approval record, no expiry, no per-person usage tracking, and offboarding relies on someone remembering what a person had.
+
+## Roles
+
+Roles are assigned per organization membership, so one user can belong to several organizations with different roles.
+
+| Role | Can do |
+| --- | --- |
+| `admin` | Everything in the organization: members, departments, integrations, resources, vault, policies, offboarding, audit logs. |
+| `manager` | Review requests from members of the departments they manage, approve with modified duration/permission/limits, request more information, revoke grants they approved or that belong to their team. |
+| `employee` | Browse the catalog, request access, track requests, retrieve approved access, request renewal, view own usage. |
+
+Authorization is checked on the server for every request. Resource-level checks come on top of roles: a manager only acts on requests from their own departments.
+
+## Access mechanisms
+
+| Mechanism | What the employee receives | Revocation |
+| --- | --- | --- |
+| `direct` (GitHub) | A repository invitation to their linked GitHub account. | KeyRelay removes the collaborator or cancels the invitation, then confirms it through the GitHub API. |
+| `gateway` (Gemini, OpenAI-compatible) | A virtual API key (`kr_live_...`). The company key never leaves the server. | Key is disabled immediately in KeyRelay. Effective on the next request. |
+| `vault` (anything else) | Controlled, audited retrieval of a stored credential. | Vault access ends. A credential already copied stays valid until it is rotated at the provider. The UI says so. |
+
+## Verified provider capabilities
+
+Only capabilities confirmed in official documentation are implemented. Rows marked "to be verified" are plans, not claims.
+
+| Provider | Capability | Source |
+| --- | --- | --- |
+| GitHub | Add, change and remove repository collaborators. Adding sends an invitation the user must accept. Permission levels apply only to organization-owned repositories. Limit of 50 invitations per repository per 24 hours. | GitHub REST docs, "Collaborators" |
+| Gemini | Gateway forwarding with an API key. | To be verified against Google's docs in Phase 4. |
+| OpenAI-compatible (OpenAI, Groq, OpenRouter) | Gateway forwarding with a bearer key. | To be verified per provider in Phase 4. |
+| All others | Vault storage only. | n/a |
+
+Provider API keys cannot be minted per employee through these APIs in the general case, which is why the gateway issues KeyRelay-owned virtual keys instead.
+
+## MVP scope
+
+In scope (must work end to end):
+
+1. Authentication with password sign-up and sign-in, server-side sessions.
+2. Organizations, memberships, invitations, departments, roles.
+3. Resource catalog and per-resource access policies (maximum duration, allowed permission levels, approval required).
+4. Access requests with approve, reject, modify and request-more-information.
+5. Access grants with lifecycle states, expiry enforced at check time, renewal requests.
+6. Encrypted credential vault with masked preview, versioning and audited reveal.
+7. Virtual API keys and a gateway for Gemini and OpenAI-compatible providers, with rate limits, usage records and instant revocation.
+8. GitHub repository access through collaborator invitations.
+9. Background jobs for expiry, revocation and provisioning retries.
+10. Employee offboarding that revokes all managed access and reports what could not be confirmed.
+11. Notifications and searchable, append-only audit logs.
+12. Organization dashboard and employee dashboard built from real data.
+
+After the core is stable (only if time allows): Socket.IO push notifications, onboarding bundles, multi-level approvals, emergency access, cost analytics, GitHub login, extra providers.
+
+Out of scope: billing, SSO/SAML, mobile apps, secret rotation inside providers, automatic provisioning for providers without a verified API.
+
+## Access grant lifecycle
+
+```
+requested -> approved -> provisioning -> active -> expired
+                              |            |
+                              v            v
+                           failed    revocation_pending -> revoked
+                                           |
+                                           v
+                                        failed
+```
+
+- `active` for direct access means the provider confirmed the access, not that KeyRelay sent a request.
+- `revoked` is only written after the provider confirms removal. Until then the state is `revocation_pending`.
+- Expiry is checked on every authorization decision using `expiresAt`, so an expired grant is denied even if the worker has not run yet.
+
+## Access request lifecycle
+
+`pending` -> `approved` | `rejected` | `needs_info` | `cancelled`. `needs_info` returns to `pending` when the requester replies.
+
+A partial unique index allows only one open request per user, resource and organization, which prevents duplicates from double clicks and concurrent calls.
