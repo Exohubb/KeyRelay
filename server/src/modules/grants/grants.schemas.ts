@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { paginationQuerySchema } from '../../shared/pagination.js';
 
-export const GRANT_STATUS_FILTERS = ['active', 'expired', 'revoked'] as const;
+export const GRANT_STATUS_FILTERS = ['active', 'ending', 'expired', 'revoked'] as const;
 
 export const listGrantsQuerySchema = paginationQuerySchema.extend({
   status: z.enum(GRANT_STATUS_FILTERS).optional(),

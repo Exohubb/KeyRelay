@@ -12,6 +12,7 @@ import { secretEncryptor } from '../../shared/crypto/encryption.js';
 import type { Actor } from '../../shared/requestContext.js';
 import type { AppDeps } from '../../appDeps.js';
 import { GATEWAY_PROVIDERS } from '../../providers/gatewayProviders.js';
+import { createGithubClient } from '../../providers/githubAdapter.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { findUsableGrant } from '../grants/grants.service.js';
 import { ResourceModel } from '../resources/resource.model.js';
@@ -130,7 +131,7 @@ export async function revealCredential(
   const resource = await getVisibleResource(actor, resourceId);
   if (resource.mechanism !== 'vault') {
     throw conflict(
-      'This resource is used through the API gateway. Its credential is never shown to anyone.',
+      'This credential is used by KeyRelay to manage access. It is never shown to anyone.',
     );
   }
 
@@ -162,18 +163,59 @@ export async function revealCredential(
   return { secret: current.secret, version: current.version };
 }
 
-/** Checks the stored credential with the provider (lists models). Gateway resources only. */
+/** Confirms the stored GitHub token can see the repository. */
+async function verifyGithubToken(
+  actor: Actor,
+  resource: {
+    _id: Types.ObjectId;
+    name: string;
+    direct?: { owner: string; repo: string } | undefined;
+  },
+  current: { secret: string; version: number },
+  deps: Pick<AppDeps, 'fetchImpl'>,
+) {
+  const client = createGithubClient({ fetchImpl: deps.fetchImpl, token: current.secret });
+  const result = await client.verify({
+    owner: resource.direct!.owner,
+    repo: resource.direct!.repo,
+  });
+  const status: 'valid' | 'rejected' | 'unavailable' = result.ok
+    ? 'valid'
+    : /rejected|find the repository/i.test(result.message)
+      ? 'rejected'
+      : 'unavailable';
+  if (status !== 'unavailable') {
+    await ResourceModel.updateOne(
+      { _id: resource._id },
+      { credentialRejectedAt: status === 'rejected' ? new Date() : null },
+    );
+  }
+  await recordAudit({
+    organizationId: actor.organizationId,
+    actorUserId: actor.userId,
+    action: 'credential.verified',
+    targetType: 'resource',
+    targetId: resource._id,
+    metadata: { resource: resource.name, version: current.version, result: status },
+    ip: actor.ip,
+  });
+  return { status, message: result.message, version: current.version };
+}
+
+/** Checks the stored credential with the provider. Gateway and GitHub resources only. */
 export async function verifyCredential(
   actor: Actor,
   resourceId: string,
   deps: Pick<AppDeps, 'fetchImpl'>,
 ) {
   const resource = await loadManagedResource(actor, resourceId);
-  if (!resource.gateway)
-    throw conflict('Connection checks are only available for gateway resources.');
-  const provider = GATEWAY_PROVIDERS[resource.gateway.provider];
+  if (!resource.gateway && !resource.direct) {
+    throw conflict('Connection checks are only available for gateway and GitHub resources.');
+  }
   const current = await getCurrentSecret(actor.organizationId, resource._id);
   if (!current) throw conflict('Save a credential first.');
+  if (resource.direct) return verifyGithubToken(actor, resource, current, deps);
+  const provider = GATEWAY_PROVIDERS[resource.gateway!.provider];
 
   let status: 'valid' | 'rejected' | 'unavailable';
   let message: string;

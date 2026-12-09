@@ -32,6 +32,8 @@ export interface AccessRequestRecord {
   permissionLevel: string;
   durationHours: number;
   reason: string;
+  /** GitHub username captured when the request was made (direct access only). */
+  externalUser?: string;
   status: RequestStatus;
   isOpen: boolean;
   thread: RequestMessage[];
@@ -57,6 +59,7 @@ const accessRequestSchema = new Schema<AccessRequestRecord>(
     permissionLevel: { type: String, required: true },
     durationHours: { type: Number, required: true, min: 1 },
     reason: { type: String, required: true, trim: true, maxlength: 500 },
+    externalUser: { type: String, trim: true, maxlength: 39 },
     status: { type: String, enum: REQUEST_STATUSES, default: 'pending', required: true },
     isOpen: { type: Boolean, default: true, required: true },
     thread: {

@@ -26,6 +26,19 @@ export const LIVE_GRANT_STATUSES: readonly GrantStatus[] = [
   'revocation_pending',
 ];
 
+export interface GrantSync {
+  phase: 'provision' | 'revoke';
+  attempts: number;
+  /** The worker handles this grant once this time has passed. */
+  nextAttemptAt: Date;
+  lastError?: string;
+  /** GitHub invitation id while waiting for the person to accept. */
+  invitationId?: number;
+  endReason?: 'expired' | 'revoked' | 'offboarded';
+  /** True when removal keeps failing and someone should look at it. */
+  stalled?: boolean;
+}
+
 export interface AccessGrantRecord {
   _id: Types.ObjectId;
   organizationId: Types.ObjectId;
@@ -39,6 +52,11 @@ export interface AccessGrantRecord {
   expiresAt: Date;
   /** Gateway limits for this person. Set from the resource policy, optionally lowered by the approver. */
   usageLimits?: { requestsPerMinute: number; dailyRequestLimit: number };
+  /** Provider-side state for direct access. Local grants (vault, gateway) never use it. */
+  sync?: GrantSync;
+  /** The external account the access was provisioned for (GitHub username). */
+  externalUser?: string;
+  notifiedExpiringAt?: Date;
   grantedBy: Types.ObjectId;
   revokedBy?: Types.ObjectId;
   revokedAt?: Date;
@@ -62,6 +80,23 @@ const accessGrantSchema = new Schema<AccessGrantRecord>(
       type: new Schema({ requestsPerMinute: Number, dailyRequestLimit: Number }, { _id: false }),
       default: undefined,
     },
+    sync: {
+      type: new Schema(
+        {
+          phase: { type: String, enum: ['provision', 'revoke'], required: true },
+          attempts: { type: Number, default: 0 },
+          nextAttemptAt: { type: Date, required: true },
+          lastError: String,
+          invitationId: Number,
+          endReason: { type: String, enum: ['expired', 'revoked', 'offboarded'] },
+          stalled: Boolean,
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+    externalUser: String,
+    notifiedExpiringAt: Date,
     grantedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     revokedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     revokedAt: Date,
@@ -74,6 +109,8 @@ accessGrantSchema.index(
   { unique: true, partialFilterExpression: { isLive: true } },
 );
 accessGrantSchema.index({ organizationId: 1, status: 1, expiresAt: 1 });
+// The worker looks up due provider-side work by this.
+accessGrantSchema.index({ mechanism: 1, status: 1, 'sync.nextAttemptAt': 1 });
 accessGrantSchema.index({ organizationId: 1, userId: 1, createdAt: -1 });
 
 export const AccessGrantModel = model<AccessGrantRecord>('AccessGrant', accessGrantSchema);

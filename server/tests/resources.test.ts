@@ -28,15 +28,15 @@ describe('resource management', () => {
     expect((await employee.post(`/orgs/${orgId}/resources`, validResource)).status).toBe(403);
   });
 
-  it('refuses mechanisms that cannot be delivered yet', async () => {
+  it('requires the GitHub repository for direct-access resources', async () => {
     const { admin, orgId } = await createTeam(app);
     const response = await admin.post(`/orgs/${orgId}/resources`, {
       ...validResource,
       mechanism: 'direct',
+      permissionLevels: ['pull'],
     });
     expect(response.status).toBe(422);
-    expect(response.body.error.details[0]).toMatchObject({ path: 'mechanism' });
-    expect(response.body.error.details[0].message).toMatch(/not available yet/);
+    expect(response.body.error.details[0]).toMatchObject({ path: 'direct' });
   });
 
   it('validates levels, duration and unique names ignoring case', async () => {

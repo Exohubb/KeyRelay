@@ -10,6 +10,7 @@ import { conflict, forbidden, notFound, validationFailed } from '../../shared/er
 import type { Actor } from '../../shared/requestContext.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { createGrant, extendGrant, usageLimitsFor } from '../grants/grants.service.js';
+import { notify } from '../notifications/notifications.service.js';
 import { ResourceModel, type ResourceRecord } from '../resources/resource.model.js';
 import {
   AccessRequestModel,
@@ -108,6 +109,7 @@ async function approveWithClaim(
             permissionLevel: decision.permissionLevel,
             durationHours: decision.durationHours,
             dailyRequestLimit: decision.dailyRequestLimit,
+            externalUser: request.externalUser,
             grantedBy: decision.decidedBy,
           });
 
@@ -129,6 +131,19 @@ async function approveWithClaim(
       },
       ip: actor.ip,
     });
+    if (!decision.automatic) {
+      await notify({
+        organizationId: actor.organizationId,
+        userIds: [request.requesterId],
+        type: 'request_approved',
+        title: `Your request for ${resource.name} was approved`,
+        body:
+          resource.mechanism === 'direct'
+            ? 'GitHub will send you an invitation. Access starts when you accept it.'
+            : 'You can use it now.',
+        link: 'my-access',
+      });
+    }
   } catch (error) {
     await AccessRequestModel.updateOne(
       { _id: request._id },
@@ -163,6 +178,20 @@ export async function approveRequest(actor: Actor, requestId: string, input: App
     ]);
   }
 
+  // Changing a GitHub permission level on renewal would need a second provider call, so it is not offered.
+  if (
+    request.type === 'renewal' &&
+    resource.direct &&
+    permissionLevel !== request.permissionLevel
+  ) {
+    throw validationFailed([
+      {
+        in: 'body',
+        path: 'permissionLevel',
+        message: 'cannot be changed when renewing GitHub access',
+      },
+    ]);
+  }
   if (input.dailyRequestLimit !== undefined && !resource.gateway) {
     throw validationFailed([
       { in: 'body', path: 'dailyRequestLimit', message: 'only applies to gateway resources' },
@@ -225,6 +254,14 @@ export async function rejectRequest(actor: Actor, requestId: string, note: strin
   );
   if (!rejected) throw conflict('This request has already been decided.');
 
+  await notify({
+    organizationId: actor.organizationId,
+    userIds: [request.requesterId],
+    type: 'request_rejected',
+    title: 'Your access request was rejected',
+    body: note,
+    link: 'my-access',
+  });
   await recordAudit({
     organizationId: actor.organizationId,
     actorUserId: actor.userId,
@@ -251,6 +288,14 @@ export async function requestMoreInfo(actor: Actor, requestId: string, message: 
   );
   if (!updated) throw conflict('Information can only be requested on a pending request.');
 
+  await notify({
+    organizationId: actor.organizationId,
+    userIds: [request.requesterId],
+    type: 'request_info_requested',
+    title: 'A reviewer has a question about your request',
+    body: message,
+    link: 'my-access',
+  });
   await recordAudit({
     organizationId: actor.organizationId,
     actorUserId: actor.userId,

@@ -22,6 +22,8 @@ export const createRequestSchema = z.object({
   permissionLevel: z.string().trim().min(1).max(30),
   durationHours,
   reason,
+  /** Needed for GitHub resources. Saved to the person's profile for next time. */
+  githubUsername: z.string().trim().max(39).optional(),
 });
 
 export const createRenewalSchema = z.object({ durationHours, reason });

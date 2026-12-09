@@ -14,6 +14,7 @@ import { AccessGrantModel } from '../grants/accessGrant.model.js';
 import { effectiveGrantStatus } from '../grants/grantLifecycle.js';
 import { AccessRequestModel } from '../requests/accessRequest.model.js';
 import { resourcesWithCredentials } from '../vault/credentialQueries.js';
+import { GITHUB_PERMISSIONS } from '../../providers/githubAdapter.js';
 import { AVAILABLE_MECHANISMS } from './resource.constants.js';
 import { ResourceModel, type ResourceRecord } from './resource.model.js';
 import type {
@@ -34,6 +35,7 @@ type ResourceView = Pick<
   | 'policy'
   | 'allowedDepartmentIds'
   | 'gateway'
+  | 'direct'
   | 'credentialRejectedAt'
   | 'status'
 >;
@@ -55,6 +57,13 @@ const toPublicResource = (resource: ResourceView, hasCredential: boolean) => ({
         allowedModels: resource.gateway.allowedModels,
         requestsPerMinute: resource.gateway.requestsPerMinute,
         dailyRequestLimit: resource.gateway.dailyRequestLimit,
+      }
+    : null,
+  direct: resource.direct
+    ? {
+        provider: resource.direct.provider,
+        owner: resource.direct.owner,
+        repo: resource.direct.repo,
       }
     : null,
   /** False until a credential is stored: access to such a resource cannot be delivered yet. */
@@ -115,6 +124,31 @@ function assertMechanismAvailable(mechanism: string) {
   }
 }
 
+function assertDirectConfig(mechanism: string, direct: unknown, levels: string[]) {
+  if (mechanism === 'direct' && !direct) {
+    throw validationFailed([
+      { in: 'body', path: 'direct', message: 'choose the GitHub repository to manage' },
+    ]);
+  }
+  if (mechanism !== 'direct' && direct) {
+    throw validationFailed([
+      { in: 'body', path: 'direct', message: 'only applies to direct-access resources' },
+    ]);
+  }
+  if (
+    mechanism === 'direct' &&
+    !levels.every((level) => (GITHUB_PERMISSIONS as readonly string[]).includes(level))
+  ) {
+    throw validationFailed([
+      {
+        in: 'body',
+        path: 'permissionLevels',
+        message: `GitHub access only supports: ${GITHUB_PERMISSIONS.join(', ')}`,
+      },
+    ]);
+  }
+}
+
 function assertGatewayConfig(mechanism: string, gateway: unknown) {
   if (mechanism === 'gateway' && !gateway) {
     throw validationFailed([
@@ -136,6 +170,7 @@ const policyFromInput = (input: { maxDurationHours: number; requiresApproval: bo
 export async function createResource(actor: Actor, input: CreateResourceInput) {
   assertMechanismAvailable(input.mechanism);
   assertGatewayConfig(input.mechanism, input.gateway);
+  assertDirectConfig(input.mechanism, input.direct, input.permissionLevels);
   await assertDepartmentsBelongToOrganization(actor.organizationId, input.allowedDepartmentIds);
 
   const resource = await ResourceModel.create({
@@ -149,6 +184,7 @@ export async function createResource(actor: Actor, input: CreateResourceInput) {
     policy: policyFromInput(input),
     allowedDepartmentIds: input.allowedDepartmentIds,
     gateway: input.gateway,
+    direct: input.direct,
     createdBy: actor.userId,
   }).catch((error: unknown) => {
     if ((error as { code?: number }).code === 11000) {
@@ -178,6 +214,9 @@ export async function updateResource(actor: Actor, resourceId: string, input: Up
   });
   if (!resource) throw notFound('Resource');
 
+  if (resource.mechanism === 'direct' && input.permissionLevels) {
+    assertDirectConfig('direct', resource.direct, input.permissionLevels);
+  }
   if (input.allowedDepartmentIds)
     await assertDepartmentsBelongToOrganization(actor.organizationId, input.allowedDepartmentIds);
 

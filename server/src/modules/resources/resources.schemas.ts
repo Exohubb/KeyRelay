@@ -39,6 +39,20 @@ export const createResourceSchema = z.object({
   mechanism: z.enum(ACCESS_MECHANISMS),
   /** Required for gateway resources, rejected for others. Checked in the service. */
   gateway: z.object({ provider: z.enum(GATEWAY_PROVIDER_IDS), ...gatewaySettings }).optional(),
+  /** Required for direct resources, rejected for others. */
+  direct: z
+    .object({
+      provider: z.literal('github'),
+      owner: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9_.-]{1,100}$/, 'letters, digits, dots, dashes and underscores only'),
+      repo: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9_.-]{1,100}$/, 'letters, digits, dots, dashes and underscores only'),
+    })
+    .optional(),
 });
 
 /** The delivery mechanism is fixed at creation because existing grants depend on it. */

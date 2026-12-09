@@ -4,15 +4,17 @@
  */
 import type { AccessGrantRecord, GrantStatus } from './accessGrant.model.js';
 
-type GrantTiming = Pick<AccessGrantRecord, 'status' | 'expiresAt'>;
+type GrantTiming = Pick<AccessGrantRecord, 'status' | 'expiresAt'> &
+  Partial<Pick<AccessGrantRecord, 'mechanism'>>;
 
 /** Statuses that stop being valid when the expiry time passes. */
 const EXPIRING_STATUSES: readonly GrantStatus[] = ['approved', 'provisioning', 'active'];
 
 export function effectiveGrantStatus(grant: GrantTiming, now = new Date()): GrantStatus {
-  return EXPIRING_STATUSES.includes(grant.status) && grant.expiresAt <= now
-    ? 'expired'
-    : grant.status;
+  if (!EXPIRING_STATUSES.includes(grant.status) || grant.expiresAt > now) return grant.status;
+  // Provider-side access cannot be called expired until the provider confirms removal: until then
+  // the person may still have it, so it is shown as being revoked.
+  return grant.mechanism === 'direct' ? 'revocation_pending' : 'expired';
 }
 
 /** True only when the grant currently allows use of the resource. */

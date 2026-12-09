@@ -11,6 +11,7 @@ import { recordAudit } from '../audit/audit.service.js';
 import { getManagedUserIds } from '../requests/reviewScope.js';
 import { ResourceModel, type ResourceRecord } from '../resources/resource.model.js';
 import { revokeKeysForGrant } from '../gateway/virtualKeys.service.js';
+import { beginProviderRevocation } from './directAccess.js';
 import { UserModel } from '../users/user.model.js';
 import {
   AccessGrantModel,
@@ -31,6 +32,8 @@ export async function expireStaleGrants(
       userId,
       resourceId,
       isLive: true,
+      // Provider-side (direct) grants are closed by the worker after the provider confirms removal.
+      mechanism: { $ne: 'direct' },
       status: { $in: ['approved', 'provisioning', 'active'] },
       expiresAt: { $lte: new Date() },
     },
@@ -65,6 +68,8 @@ export async function findLiveGrant(
 interface NewGrantInput {
   request: { _id: Types.ObjectId; organizationId: Types.ObjectId; requesterId: Types.ObjectId };
   resource: Pick<ResourceRecord, '_id' | 'mechanism' | 'gateway'>;
+  /** GitHub username for direct access. */
+  externalUser?: string | undefined;
   permissionLevel: string;
   /** Optional approver-chosen daily cap for gateway resources, never above the resource maximum. */
   dailyRequestLimit?: number | undefined;
@@ -100,7 +105,14 @@ export async function createGrant(input: NewGrantInput) {
       permissionLevel: input.permissionLevel,
       mechanism: resource.mechanism,
       // Vault and gateway access is delivered by KeyRelay itself, so it is active immediately.
-      status: 'active',
+      // Direct access waits for the provider (GitHub) to confirm before it counts as active.
+      status: resource.mechanism === 'direct' ? 'provisioning' : 'active',
+      ...(resource.mechanism === 'direct'
+        ? {
+            externalUser: input.externalUser,
+            sync: { phase: 'provision', attempts: 0, nextAttemptAt: new Date() },
+          }
+        : {}),
       usageLimits: usageLimitsFor(resource, input.dailyRequestLimit),
       isLive: true,
       expiresAt: addHours(new Date(), input.durationHours),
@@ -136,7 +148,13 @@ export async function extendGrant(
   );
   const extended = await AccessGrantModel.findOneAndUpdate(
     { _id: grantId, status: 'active', expiresAt: { $gt: now } },
-    { expiresAt: newExpiry, permissionLevel, ...(usageLimits ? { usageLimits } : {}) },
+    {
+      expiresAt: newExpiry,
+      permissionLevel,
+      ...(usageLimits ? { usageLimits } : {}),
+      // A renewed grant deserves a fresh "ending soon" warning.
+      $unset: { notifiedExpiringAt: '' },
+    },
     { returnDocument: 'after' },
   );
   if (!extended) throw conflict('This access is no longer active, so it cannot be renewed.');
@@ -149,18 +167,23 @@ async function visibleUserIds(actor: Actor): Promise<Types.ObjectId[] | null> {
 }
 
 export interface GrantListQuery extends PaginationQuery {
-  status?: 'active' | 'expired' | 'revoked' | undefined;
+  status?: 'active' | 'ending' | 'expired' | 'revoked' | undefined;
   search?: string | undefined;
 }
 
 function statusFilter(status: GrantListQuery['status'], now: Date): Record<string, unknown> {
   if (status === 'active') return { status: 'active', expiresAt: { $gt: now } };
+  if (status === 'ending') return { status: 'revocation_pending' };
   if (status === 'revoked') return { status: 'revoked' };
   if (status === 'expired') {
     return {
       $or: [
         { status: 'expired' },
-        { status: { $in: ['approved', 'provisioning', 'active'] }, expiresAt: { $lte: now } },
+        {
+          mechanism: { $ne: 'direct' },
+          status: { $in: ['approved', 'provisioning', 'active'] },
+          expiresAt: { $lte: now },
+        },
       ],
     };
   }
@@ -195,6 +218,9 @@ export async function presentGrants(grants: AccessGrantRecord[]) {
     },
     permissionLevel: grant.permissionLevel,
     mechanism: grant.mechanism,
+    externalUser: grant.externalUser ?? null,
+    syncError: grant.sync?.lastError ?? null,
+    stalled: grant.sync?.stalled ?? false,
     status: effectiveGrantStatus(grant, now),
     expiresAt: grant.expiresAt,
     createdAt: grant.createdAt,
@@ -257,10 +283,54 @@ export async function listMyGrants(actor: Actor, status: GrantListQuery['status'
  * Revokes a live grant. Admins may revoke any grant; managers only their team's.
  * Revoking an already revoked grant succeeds without changes, so retries are safe.
  */
+/**
+ * Starts removal of provider-side access. The grant becomes "revocation pending" and only the
+ * worker, after the provider confirms the person is gone, marks it revoked.
+ */
+async function revokeDirectGrant(
+  actor: Actor,
+  grant: AccessGrantRecord,
+  reason: string | undefined,
+) {
+  if (grant.status === 'revoked' || grant.status === 'expired') return grant;
+  const started = await beginProviderRevocation(grant._id, 'revoked');
+  const current = started ?? (await AccessGrantModel.findById(grant._id));
+  if (!current) throw notFound('Access grant');
+  if (started) {
+    await AccessGrantModel.updateOne(
+      { _id: grant._id },
+      { revokedBy: actor.userId, ...(reason ? { revocationReason: reason } : {}) },
+    );
+    await revokeKeysForGrant(grant._id, actor.userId);
+    await recordAudit({
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      action: 'grant.revocation_requested',
+      targetType: 'grant',
+      targetId: grant._id,
+      metadata: {
+        userId: grant.userId.toString(),
+        resourceId: grant.resourceId.toString(),
+        reason,
+      },
+      ip: actor.ip,
+    });
+  }
+  return (await AccessGrantModel.findById(grant._id)) ?? current;
+}
+
 export async function revokeGrant(actor: Actor, grantId: string, reason: string | undefined) {
   const scope = await visibleUserIds(actor);
   const scopeFilter = scope ? { userId: { $in: scope } } : {};
   const now = new Date();
+
+  const target = await AccessGrantModel.findOne({
+    _id: grantId,
+    organizationId: actor.organizationId,
+    ...scopeFilter,
+  }).lean();
+  if (!target) throw notFound('Access grant');
+  if (target.mechanism === 'direct') return revokeDirectGrant(actor, target, reason);
 
   const revoked = await AccessGrantModel.findOneAndUpdate(
     {

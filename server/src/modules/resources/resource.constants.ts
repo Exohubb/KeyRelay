@@ -16,12 +16,8 @@ export type ResourceCategory = (typeof RESOURCE_CATEGORIES)[number];
 export const ACCESS_MECHANISMS = ['vault', 'gateway', 'direct'] as const;
 export type AccessMechanism = (typeof ACCESS_MECHANISMS)[number];
 
-/**
- * Mechanisms that can be used today. `direct` (provider-side permissions, such as GitHub
- * collaborators) is added when its provider adapter exists, so the catalog never promises
- * access that cannot be provisioned.
- */
-export const AVAILABLE_MECHANISMS: readonly AccessMechanism[] = ['vault', 'gateway'];
+/** Mechanisms that can be used today. `direct` covers providers with a permission API (GitHub). */
+export const AVAILABLE_MECHANISMS: readonly AccessMechanism[] = ['vault', 'gateway', 'direct'];
 
 export const RESOURCE_STATUSES = ['active', 'archived'] as const;
 export type ResourceStatus = (typeof RESOURCE_STATUSES)[number];

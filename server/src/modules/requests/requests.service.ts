@@ -10,6 +10,9 @@ import { AccessGrantModel } from '../grants/accessGrant.model.js';
 import { findLiveGrant } from '../grants/grants.service.js';
 import { ResourceModel, type ResourceRecord } from '../resources/resource.model.js';
 import { canRequestResource, getVisibleResource } from '../resources/resources.service.js';
+import { GITHUB_USERNAME } from '../../providers/githubAdapter.js';
+import { UserModel } from '../users/user.model.js';
+import { notify, reviewerIdsFor } from '../notifications/notifications.service.js';
 import { hasCredential } from '../vault/credentialQueries.js';
 import {
   AccessRequestModel,
@@ -28,6 +31,26 @@ import { getManagedUserIds } from './reviewScope.js';
 
 const fieldProblem = (path: string, message: string) =>
   validationFailed([{ in: 'body', path, message }]);
+
+/** The GitHub username for a direct request: the one typed in the form, else the saved profile one. */
+async function resolveGithubUsername(actor: Actor, typed: string | undefined): Promise<string> {
+  const saved = typed
+    ? undefined
+    : (await UserModel.findById(actor.userId).select('githubUsername').lean())?.githubUsername;
+  const username = typed ?? saved;
+  if (!username) {
+    throw validationFailed([
+      { in: 'body', path: 'githubUsername', message: 'enter your GitHub username' },
+    ]);
+  }
+  if (!GITHUB_USERNAME.test(username)) {
+    throw validationFailed([
+      { in: 'body', path: 'githubUsername', message: 'is not a valid GitHub username' },
+    ]);
+  }
+  if (typed) await UserModel.updateOne({ _id: actor.userId }, { githubUsername: typed });
+  return username;
+}
 
 function assertWithinPolicy(
   resource: ResourceRecord,
@@ -82,7 +105,17 @@ async function finishCreation(
   resource: ResourceRecord,
 ) {
   await auditCreated(actor, request, resource.name);
-  if (resource.policy.requiresApproval) return request;
+  if (resource.policy.requiresApproval) {
+    await notify({
+      organizationId: actor.organizationId,
+      userIds: await reviewerIdsFor(actor.organizationId, actor.userId),
+      type: 'request_submitted',
+      title: `New access request for ${resource.name}`,
+      body: request.reason,
+      link: 'approvals',
+    });
+    return request;
+  }
   return approveRequestAutomatically(actor, request, resource);
 }
 
@@ -97,6 +130,10 @@ export async function createRequest(actor: Actor, input: CreateRequestInput) {
     );
   }
 
+  const externalUser =
+    resource.mechanism === 'direct'
+      ? await resolveGithubUsername(actor, input.githubUsername)
+      : undefined;
   const liveGrant = await findLiveGrant(actor.organizationId, actor.userId, resource._id);
   if (liveGrant)
     throw conflict('You already have access to this resource. Request a renewal instead.');
@@ -109,6 +146,7 @@ export async function createRequest(actor: Actor, input: CreateRequestInput) {
     permissionLevel: input.permissionLevel,
     durationHours: input.durationHours,
     reason: input.reason,
+    ...(externalUser ? { externalUser } : {}),
   });
   return finishCreation(actor, request, resource);
 }
@@ -138,6 +176,7 @@ export async function createRenewal(actor: Actor, grantId: string, input: Create
     requesterId: actor.userId,
     type: 'renewal',
     renewsGrantId: grant._id,
+    ...(grant.externalUser ? { externalUser: grant.externalUser } : {}),
     permissionLevel: grant.permissionLevel,
     durationHours: input.durationHours,
     reason: input.reason,
@@ -192,6 +231,14 @@ export async function replyToRequest(actor: Actor, requestId: string, message: s
     { returnDocument: 'after' },
   );
   if (!request) throw conflict('This request is not waiting for more information.');
+  await notify({
+    organizationId: actor.organizationId,
+    userIds: await reviewerIdsFor(actor.organizationId, actor.userId),
+    type: 'request_replied',
+    title: 'A requester answered your question',
+    body: message,
+    link: 'approvals',
+  });
   await recordAudit({
     organizationId: actor.organizationId,
     actorUserId: actor.userId,

@@ -35,6 +35,8 @@ export interface ResourceRecord {
     requestsPerMinute: number;
     dailyRequestLimit: number;
   };
+  /** Present only for direct-access resources (provider-side permissions). */
+  direct?: { provider: 'github'; owner: string; repo: string };
   /** Set when the provider refused the stored credential; cleared when a new one is saved. */
   credentialRejectedAt?: Date | null;
   status: ResourceStatus;
@@ -67,6 +69,17 @@ const resourceSchema = new Schema<ResourceRecord>(
           allowedModels: { type: [String], default: [] },
           requestsPerMinute: { type: Number, required: true, min: 1 },
           dailyRequestLimit: { type: Number, required: true, min: 1 },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+    direct: {
+      type: new Schema(
+        {
+          provider: { type: String, enum: ['github'], required: true },
+          owner: { type: String, required: true },
+          repo: { type: String, required: true },
         },
         { _id: false },
       ),
