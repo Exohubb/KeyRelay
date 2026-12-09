@@ -167,13 +167,27 @@ async function visibleUserIds(actor: Actor): Promise<Types.ObjectId[] | null> {
 }
 
 export interface GrantListQuery extends PaginationQuery {
-  status?: 'active' | 'ending' | 'expired' | 'revoked' | undefined;
+  status?: 'current' | 'active' | 'ending' | 'expired' | 'revoked' | undefined;
   search?: string | undefined;
 }
 
 function statusFilter(status: GrantListQuery['status'], now: Date): Record<string, unknown> {
   if (status === 'active') return { status: 'active', expiresAt: { $gt: now } };
-  if (status === 'ending') return { status: 'revocation_pending' };
+  // Provider-side access that is overdue or being removed may still exist until the provider confirms.
+  const ending = {
+    $or: [
+      { status: 'revocation_pending' },
+      {
+        mechanism: 'direct',
+        status: { $in: ['provisioning', 'active'] },
+        expiresAt: { $lte: now },
+      },
+    ],
+  };
+  if (status === 'ending') return ending;
+  if (status === 'current') {
+    return { $or: [{ status: 'active', expiresAt: { $gt: now } }, ...ending.$or] };
+  }
   if (status === 'revoked') return { status: 'revoked' };
   if (status === 'expired') {
     return {
@@ -193,7 +207,7 @@ function statusFilter(status: GrantListQuery['status'], now: Date): Record<strin
 export async function presentGrants(grants: AccessGrantRecord[]) {
   const [resources, users] = await Promise.all([
     ResourceModel.find({ _id: { $in: grants.map((g) => g.resourceId) } })
-      .select('name category provider policy')
+      .select('name category provider policy direct')
       .lean(),
     UserModel.find({ _id: { $in: grants.map((g) => g.userId) } })
       .select('name email')
@@ -210,6 +224,9 @@ export async function presentGrants(grants: AccessGrantRecord[]) {
       name: resourceById.get(grant.resourceId.toString())?.name ?? 'Deleted resource',
       provider: resourceById.get(grant.resourceId.toString())?.provider ?? null,
       maxDurationHours: resourceById.get(grant.resourceId.toString())?.policy.maxDurationHours ?? 0,
+      githubRepo: ((direct) => (direct ? `${direct.owner}/${direct.repo}` : null))(
+        resourceById.get(grant.resourceId.toString())?.direct,
+      ),
     },
     user: {
       id: grant.userId.toString(),

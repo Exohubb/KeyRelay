@@ -166,6 +166,9 @@ describe('provisioning', () => {
     const { github, cycle, grant, employee, base } = await setup();
     expect((await grant())?.status).toBe('provisioning');
     expect((await grant())?.externalUser).toBe('EliCoder');
+    expect((await employee.get(`${base}/grants/mine`)).body.data[0].resource.githubRepo).toBe(
+      'acme-labs/platform',
+    );
 
     await cycle();
     expect(github.invitations.size).toBe(1);
@@ -296,6 +299,32 @@ describe('expiry and revocation', () => {
     expect((await ctx.grant())?.status).toBe('expired');
     expect((await ctx.grant())?.isLive).toBe(false);
     expect(await AuditLogModel.countDocuments({ action: 'grant.expired' })).toBe(1);
+  });
+
+  it('keeps access that GitHub still shows in the "current" and "removing" lists until it is confirmed gone', async () => {
+    const ctx = await activeGrant();
+    const list = async (status: string) =>
+      (await ctx.admin.get(`${ctx.base}/grants?status=${status}`)).body.meta.total;
+    expect([await list('current'), await list('ending'), await list('revoked')]).toEqual([1, 0, 0]);
+
+    ctx.github.failNext(/DELETE .*collaborators/, 503, 1);
+    await ctx.manager.post(`${ctx.base}/grants/${await ctx.grantId()}/revoke`, {});
+    expect([await list('current'), await list('ending'), await list('revoked')]).toEqual([1, 1, 0]);
+
+    // The first attempt hits the injected GitHub failure, so the person is still listed as being removed.
+    await ctx.cycle(new Date(Date.now() + minutes(10)));
+    expect([await list('current'), await list('ending'), await list('revoked')]).toEqual([1, 1, 0]);
+
+    await ctx.cycle(new Date(Date.now() + minutes(20)));
+    expect([await list('current'), await list('ending'), await list('revoked')]).toEqual([0, 0, 1]);
+  });
+
+  it('counts an overdue GitHub grant as "removing", not as expired, before the worker runs', async () => {
+    const ctx = await activeGrant();
+    await AccessGrantModel.updateOne({}, { expiresAt: new Date(Date.now() - 1000) });
+    const list = async (status: string) =>
+      (await ctx.admin.get(`${ctx.base}/grants?status=${status}`)).body.meta.total;
+    expect([await list('current'), await list('ending'), await list('expired')]).toEqual([1, 1, 0]);
   });
 
   it('revokes on request: pending until GitHub confirms, then revoked', async () => {
