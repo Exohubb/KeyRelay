@@ -23,7 +23,7 @@ describe('audit log', () => {
     expect(actions).toEqual(['organization.created', 'invitation.created', 'department.created']);
 
     const entry = await AuditLogModel.findOne({ action: 'invitation.created' }).lean();
-    expect(entry?.actorUserId.toString()).toBe(admin.userId);
+    expect(entry?.actorUserId?.toString()).toBe(admin.userId);
     expect(entry?.organizationId.toString()).toBe(orgId);
   });
 

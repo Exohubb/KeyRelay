@@ -17,6 +17,8 @@ const PERMISSIONS = {
   'requests:create': ['admin', 'manager', 'employee'],
   'requests:review': ['admin', 'manager'],
   'grants:manage': ['admin', 'manager'],
+  'audit:read': ['admin'],
+  'analytics:read': ['admin', 'manager'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

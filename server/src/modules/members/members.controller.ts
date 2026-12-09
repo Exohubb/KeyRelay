@@ -6,7 +6,9 @@ import { Types } from 'mongoose';
 import { sendData } from '../../shared/http.js';
 import { getAuth, getClientInfo, getTenant } from '../../shared/requestContext.js';
 import type { ListMembersQuery } from './members.schemas.js';
+import { offboardMember } from './offboarding.service.js';
 import { listMembers, updateMember } from './members.service.js';
+import { getActor } from '../../shared/requestContext.js';
 
 export const list: RequestHandler = async (req, res) => {
   const query = req.query as unknown as ListMembersQuery;
@@ -28,4 +30,9 @@ export const update: RequestHandler = async (req, res) => {
     role: membership.role,
     departmentId: membership.departmentId?.toString() ?? null,
   });
+};
+
+export const offboard: RequestHandler = async (req, res) => {
+  const result = await offboardMember(getActor(req), new Types.ObjectId(String(req.params.userId)));
+  sendData(res, result);
 };

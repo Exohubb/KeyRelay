@@ -146,7 +146,7 @@ describe('revocation', () => {
     expect((await employee.get(`${base}/grants/mine?status=revoked`)).body.data).toHaveLength(1);
 
     const entry = await AuditLogModel.findOne({ action: 'grant.revoked' }).lean();
-    expect(entry?.actorUserId.toString()).toBe(manager.userId);
+    expect(entry?.actorUserId?.toString()).toBe(manager.userId);
   });
 
   it('is idempotent: revoking twice succeeds and writes one audit entry', async () => {

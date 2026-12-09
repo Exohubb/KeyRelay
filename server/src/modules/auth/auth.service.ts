@@ -10,10 +10,13 @@ import { UserModel, type UserRecord } from '../users/user.model.js';
 import type { SignInInput, SignUpInput } from './auth.schemas.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 
-export const toPublicUser = (user: Pick<UserRecord, '_id' | 'name' | 'email'>) => ({
+export const toPublicUser = (
+  user: Pick<UserRecord, '_id' | 'name' | 'email'> & { githubUsername?: string | undefined },
+) => ({
   id: user._id.toString(),
   name: user.name,
   email: user.email,
+  githubUsername: user.githubUsername ?? null,
 });
 
 export async function registerUser(input: SignUpInput) {

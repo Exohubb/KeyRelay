@@ -7,7 +7,9 @@ import { Schema, model, type Types } from 'mongoose';
 export interface AuditLogRecord {
   _id: Types.ObjectId;
   organizationId: Types.ObjectId;
-  actorUserId: Types.ObjectId;
+  /** Missing for events caused by the system itself (worker jobs). */
+  actorUserId?: Types.ObjectId;
+  system?: boolean;
   action: string;
   targetType: string;
   targetId?: Types.ObjectId;
@@ -19,7 +21,8 @@ export interface AuditLogRecord {
 const auditLogSchema = new Schema<AuditLogRecord>(
   {
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true },
-    actorUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    actorUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    system: { type: Boolean, default: false },
     action: { type: String, required: true },
     targetType: { type: String, required: true },
     targetId: Schema.Types.ObjectId,

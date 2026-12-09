@@ -22,7 +22,8 @@ export function redactSensitive(value: unknown): unknown {
 
 export interface AuditEvent {
   organizationId: Types.ObjectId;
-  actorUserId: Types.ObjectId;
+  /** Leave out for events caused by the system itself (worker jobs). */
+  actorUserId?: Types.ObjectId;
   action: string;
   targetType: string;
   targetId?: Types.ObjectId;
@@ -33,6 +34,7 @@ export interface AuditEvent {
 export async function recordAudit(event: AuditEvent): Promise<void> {
   await AuditLogModel.create({
     ...event,
+    system: event.actorUserId === undefined,
     metadata: redactSensitive(event.metadata ?? {}) as Record<string, unknown>,
   });
 }

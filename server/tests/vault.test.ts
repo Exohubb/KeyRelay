@@ -178,7 +178,7 @@ describe('revealing credentials', () => {
     expect(response.headers['cache-control']).toBe('no-store');
 
     const entry = await AuditLogModel.findOne({ action: 'credential.revealed' }).lean();
-    expect(entry?.actorUserId.toString()).toBe(employee.userId);
+    expect(entry?.actorUserId?.toString()).toBe(employee.userId);
     expect(entry?.organizationId.toString()).toBe(orgId);
     expect(entry?.metadata).toMatchObject({ version: 1, via: 'grant' });
     expect(JSON.stringify(entry)).not.toContain('SuperSecret99');

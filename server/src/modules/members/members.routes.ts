@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { requirePermission } from '../../shared/middleware/tenant.js';
 import { validateRequest } from '../../shared/middleware/validateRequest.js';
-import { list, update } from './members.controller.js';
+import { list, offboard, update } from './members.controller.js';
 import {
   listMembersQuerySchema,
   memberParamsSchema,
@@ -24,4 +24,10 @@ membersRouter.patch(
   requirePermission('members:manage'),
   validateRequest({ params: memberParamsSchema, body: updateMemberSchema }),
   update,
+);
+membersRouter.post(
+  '/:userId/offboard',
+  requirePermission('members:manage'),
+  validateRequest({ params: memberParamsSchema }),
+  offboard,
 );

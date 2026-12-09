@@ -15,6 +15,9 @@ import { createResourcesRouter } from '../resources/resources.routes.js';
 import { keysRouter } from '../gateway/keys.routes.js';
 import { usageRouter } from '../usage/usage.routes.js';
 import type { AppDeps } from '../../appDeps.js';
+import { analyticsRouter } from '../analytics/analytics.routes.js';
+import { auditRouter } from '../audit/audit.routes.js';
+import { notificationsRouter } from '../notifications/notifications.routes.js';
 import { create, show } from './organization.controller.js';
 import { createOrganizationSchema } from './organization.schemas.js';
 
@@ -30,6 +33,9 @@ export function createOrganizationsRouter(deps: AppDeps): Router {
   tenantRouter.use('/grants', grantsRouter);
   tenantRouter.use('/keys', keysRouter);
   tenantRouter.use('/usage', usageRouter);
+  tenantRouter.use('/notifications', notificationsRouter);
+  tenantRouter.use('/audit', auditRouter);
+  tenantRouter.use('/analytics', analyticsRouter);
 
   const organizationsRouter = Router();
   organizationsRouter.use(requireAuth);

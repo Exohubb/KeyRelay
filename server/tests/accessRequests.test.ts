@@ -303,7 +303,7 @@ describe('automatic approval and audit', () => {
     ).map((e) => e.action);
     expect(actions).toEqual(['request.created', 'request.approved']);
     const approval = await AuditLogModel.findOne({ action: 'request.approved' }).lean();
-    expect(approval?.actorUserId.toString()).toBe(manager.userId);
+    expect(approval?.actorUserId?.toString()).toBe(manager.userId);
     expect(approval?.metadata).toMatchObject({ durationHours: 4, modified: true });
   });
 });
