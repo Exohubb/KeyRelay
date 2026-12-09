@@ -9,7 +9,12 @@ export type Permission =
   | 'members:manage'
   | 'invitations:manage'
   | 'departments:read'
-  | 'departments:manage';
+  | 'departments:manage'
+  | 'resources:read'
+  | 'resources:manage'
+  | 'requests:create'
+  | 'requests:review'
+  | 'grants:manage';
 
 export interface Workspace {
   organizationId: string;

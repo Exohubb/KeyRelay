@@ -114,10 +114,11 @@
     opacity: 0;
   }
 }
+/* Tailwind centers dialogs with the separate `translate` property, so this must only use `transform`. */
 @keyframes kr-dialog-in {
   from {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 4px));
+    transform: translateY(4px);
   }
 }
 .kr-overlay[data-state='open'] {

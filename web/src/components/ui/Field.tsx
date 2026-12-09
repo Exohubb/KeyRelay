@@ -8,6 +8,7 @@ import {
   type InputHTMLAttributes,
   type ReactElement,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -59,5 +60,15 @@ export function Field({ label, error, hint, children }: FieldProps) {
         </p>
       )}
     </div>
+  );
+}
+
+export function TextArea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <textarea
+      rows={3}
+      className={cn(controlClasses, 'h-auto min-h-20 resize-y py-2', className)}
+      {...props}
+    />
   );
 }
