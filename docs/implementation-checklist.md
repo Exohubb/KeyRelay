@@ -28,16 +28,16 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done and verified, `[!]` blocked
 
 ## Phase 4: Vault and gateway
 
-- [ ] Encryption helpers and tests
-- [ ] Vault with versions and audited reveal
-- [ ] Virtual keys
-- [ ] Gateway with rate limiting and usage records
+- [x] Encryption helpers and tests
+- [x] Vault with versions and audited reveal
+- [x] Virtual keys
+- [x] Gateway with rate limiting and usage records
 
 ## Phase 5: Integrations
 
-- [ ] Adapter interface
+- [x] Adapter interface (gateway providers; the GitHub adapter is Phase 5)
 - [ ] GitHub adapter (verified with a dev account)
-- [ ] Gemini and OpenAI-compatible adapters (verified with dev keys)
+- [x] Gemini and OpenAI-compatible adapters (Gemini verified live; OpenAI, Groq and OpenRouter documented but not tested live)
 
 ## Phase 6: Lifecycle
 

@@ -25,3 +25,16 @@ This list is kept current as features are built. It describes what the software 
 - **Expired grants are cleaned up lazily.** Expiry is enforced on every access check from `expiresAt`. A grant's stored status changes to `expired` when the same person's slot is next needed, until the background worker is added.
 - **Revocation of vault access does not invalidate a copied credential.** The revoke dialog says so. Rotate the credential at the provider when needed.
 - **No notifications yet.** Reviewers see a count in the sidebar and requesters see status on the Overview and My access pages. Push or email notifications are planned.
+
+## Vault and gateway
+
+- **Only Gemini was tested against the real provider.** OpenAI, Groq and OpenRouter use the same OpenAI-compatible adapter and are documented as compatible, but no keys were available to test them live.
+- **Vault revocation cannot recall a copied secret.** KeyRelay stops further reveals, but anything already copied stays valid until it is rotated at the provider. The interface says so where it matters.
+- **One master encryption key.** The key lives in the `ENCRYPTION_KEY` environment variable. The storage format records a key id so rotation is possible, but there is no tool that re-encrypts existing credentials yet. Losing the key makes stored credentials unreadable.
+- **Old credential versions are kept encrypted** and cannot be restored or revealed through the app. There is no purge function yet.
+- **Streaming responses are not scanned for the company key.** Buffered responses are redacted before being sent. Providers do not echo keys in normal output, and provider error responses for credential failures are never forwarded.
+- **Token counts for streams depend on the provider.** Gemini sends usage in the stream. OpenAI only does so when the client asks for it, so some streamed calls show no token count.
+- **No cost estimates.** Usage shows requests and tokens, not money.
+- **Usage records are kept forever.** There is no retention period or cleanup yet.
+- **Gateway routes are limited** to chat completions, embeddings (OpenAI and OpenRouter) and listing models. Images, audio, files and assistants are not forwarded.
+- **Upstream timeout is 2 minutes.** Real Gemini calls took 25 to 47 seconds during testing, and one separate call timed out at 90 seconds.

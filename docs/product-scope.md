@@ -28,14 +28,16 @@ Authorization is checked on the server for every request. Resource-level checks 
 
 ## Verified provider capabilities
 
-Only capabilities confirmed in official documentation are implemented. Rows marked "to be verified" are plans, not claims.
+Only capabilities confirmed in official documentation are implemented. Each row says whether it was also tested against the real service.
 
-| Provider                                     | Capability                                                                                                                                                                                                              | Source                                           |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| GitHub                                       | Add, change and remove repository collaborators. Adding sends an invitation the user must accept. Permission levels apply only to organization-owned repositories. Limit of 50 invitations per repository per 24 hours. | GitHub REST docs, "Collaborators"                |
-| Gemini                                       | Gateway forwarding with an API key.                                                                                                                                                                                     | To be verified against Google's docs in Phase 4. |
-| OpenAI-compatible (OpenAI, Groq, OpenRouter) | Gateway forwarding with a bearer key.                                                                                                                                                                                   | To be verified per provider in Phase 4.          |
-| All others                                   | Vault storage only.                                                                                                                                                                                                     | n/a                                              |
+| Provider   | Capability                                                                                                                                                                                                              | Source                                                                                               |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| GitHub     | Add, change and remove repository collaborators. Adding sends an invitation the user must accept. Permission levels apply only to organization-owned repositories. Limit of 50 invitations per repository per 24 hours. | GitHub REST docs, "Collaborators"                                                                    |
+| Gemini     | Gateway forwarding to the OpenAI-compatible endpoint `https://generativelanguage.googleapis.com/v1beta/openai` with `Authorization: Bearer`. Routes: chat completions, list models.                                     | Google AI docs, **and tested against the live API** (connection check, chat, streaming, model list). |
+| OpenAI     | Gateway forwarding to `https://api.openai.com/v1` with bearer auth. Routes: chat completions, embeddings, list models.                                                                                                  | OpenAI API reference. **Not tested live** (no key available).                                        |
+| Groq       | Gateway forwarding to `https://api.groq.com/openai/v1`. Routes: chat completions, list models.                                                                                                                          | Groq docs. **Not tested live.**                                                                      |
+| OpenRouter | Gateway forwarding to `https://openrouter.ai/api/v1`. Routes: chat completions, embeddings, list models.                                                                                                                | OpenRouter docs. **Not tested live.**                                                                |
+| All others | Vault storage only.                                                                                                                                                                                                     | n/a                                                                                                  |
 
 Provider API keys cannot be minted per employee through these APIs in the general case, which is why the gateway issues KeyRelay-owned virtual keys instead.
 
@@ -90,3 +92,12 @@ A partial unique index allows only one open request per user, resource and organ
 - One open request and one live grant are allowed per person and resource, enforced by partial unique indexes.
 - A renewal extends the existing grant. The new end time is the later of the current end time and the approval time plus the approved duration, so approval never shortens access.
 - A resource can be limited to specific departments. People outside them cannot see it or request it.
+
+## Gateway behavior (implemented)
+
+- Employees get a virtual key (`kr_live_...`) per grant. It works with any OpenAI-compatible client pointed at `/gateway/v1`.
+- The key is checked on every request against the live grant, the person's membership and the resource. Revocation, expiry, offboarding and archiving take effect at once.
+- Limits: requests per minute and per day per person and resource (Redis-backed, shared between instances). A reviewer can lower the daily cap when approving. The gateway refuses requests (503) if the limiter is unavailable instead of allowing unlimited use.
+- Restrictions: fixed provider URLs, a route allowlist per provider, an optional model allowlist per resource, a 1 MB body limit, no redirects and a 2-minute upstream timeout.
+- Gemini returns HTTP 400 (not 401) for an invalid key, found by testing the live API. The gateway treats this as "company credential rejected", flags the resource and shows a clear error.
+- Usage records keep metadata only (route, model, status, duration, token counts). Prompts and responses are not stored.

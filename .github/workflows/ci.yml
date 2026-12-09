@@ -12,6 +12,10 @@ jobs:
       mongo:
         image: mongo:8
         ports: ['27017:27017']
+      # The rate limiter tests run against a real Redis.
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
