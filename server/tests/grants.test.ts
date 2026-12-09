@@ -37,6 +37,12 @@ describe('expiry', () => {
     expect(await usable()).toBeNull();
   });
 
+  it('includes the resource policy needed to renew', async () => {
+    const { employee, base } = await setupWithActiveGrant();
+    const grants = (await employee.get(`${base}/grants/mine`)).body.data;
+    expect(grants[0].resource.maxDurationHours).toBe(24 * 7);
+  });
+
   it('reports expired grants as expired in every listing', async () => {
     const { employee, admin, base, grant } = await setupWithActiveGrant();
     await AccessGrantModel.updateOne({ _id: grant.id }, { expiresAt: new Date(Date.now() - 1000) });

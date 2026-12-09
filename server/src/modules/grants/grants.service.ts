@@ -150,7 +150,7 @@ function statusFilter(status: GrantListQuery['status'], now: Date): Record<strin
 export async function presentGrants(grants: AccessGrantRecord[]) {
   const [resources, users] = await Promise.all([
     ResourceModel.find({ _id: { $in: grants.map((g) => g.resourceId) } })
-      .select('name category provider')
+      .select('name category provider policy')
       .lean(),
     UserModel.find({ _id: { $in: grants.map((g) => g.userId) } })
       .select('name email')
@@ -166,6 +166,7 @@ export async function presentGrants(grants: AccessGrantRecord[]) {
       id: grant.resourceId.toString(),
       name: resourceById.get(grant.resourceId.toString())?.name ?? 'Deleted resource',
       provider: resourceById.get(grant.resourceId.toString())?.provider ?? null,
+      maxDurationHours: resourceById.get(grant.resourceId.toString())?.policy.maxDurationHours ?? 0,
     },
     user: {
       id: grant.userId.toString(),
