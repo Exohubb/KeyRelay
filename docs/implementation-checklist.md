@@ -6,10 +6,10 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done and verified, `[!]` blocked
 
 - [x] Repository, remote and branch verified
 - [x] Product scope and architecture documents
-- [ ] Server scaffold (TypeScript, Express, env validation, logger, error handling)
-- [ ] Web scaffold (Vite, React, Tailwind, router, design tokens)
-- [ ] ESLint, Prettier, `.env.example`
-- [ ] CI workflow (lint, typecheck, test, build)
+- [x] Server scaffold (TypeScript, Express, env validation, logger, error handling)
+- [x] Web scaffold (Vite, React, Tailwind, design tokens; router arrives with the first pages)
+- [x] ESLint, Prettier, `.env.example`
+- [x] CI workflow (lint, typecheck, test, build)
 
 ## Phase 2: Identity and tenancy
 

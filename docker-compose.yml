@@ -1,0 +1,13 @@
+# Local development services. The API and web app run on the host with npm.
+# Usage: docker compose up -d   (or: podman compose up -d)
+services:
+  mongo:
+    image: mongo:8
+    ports: ['127.0.0.1:27017:27017']
+    volumes: [mongo-data:/data/db]
+  redis:
+    image: valkey/valkey:8
+    ports: ['127.0.0.1:6379:6379']
+
+volumes:
+  mongo-data:
