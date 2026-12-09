@@ -82,7 +82,7 @@ export function ActiveAccessPage() {
   const [filters, setFilters] = useState({
     page: 1,
     search: '',
-    status: 'active' as GrantStatusFilter,
+    status: 'current' as GrantStatusFilter,
   });
   const [revoking, setRevoking] = useState<Grant | null>(null);
   const { data, error, isPending, isPlaceholderData, refetch } = useAllGrants(orgId, filters, true);
@@ -126,7 +126,8 @@ export function ActiveAccessPage() {
               setFilters({ ...filters, status: event.target.value as GrantStatusFilter, page: 1 })
             }
           >
-            <option value="active">Active</option>
+            <option value="current">Current</option>
+            <option value="ending">Being removed</option>
             <option value="expired">Expired</option>
             <option value="revoked">Revoked</option>
             <option value="">All</option>
@@ -140,7 +141,7 @@ export function ActiveAccessPage() {
         ) : data.items.length === 0 ? (
           <EmptyState
             title={
-              filters.search || filters.status !== 'active'
+              filters.search || filters.status !== 'current'
                 ? 'No access matches these filters'
                 : 'No active access'
             }
@@ -178,7 +179,16 @@ export function ActiveAccessPage() {
                       </td>
                       <td className="px-4 py-2.5">
                         <div>{grant.resource.name}</div>
-                        <div className="text-[13px] text-ink-muted">{grant.permissionLevel}</div>
+                        <div className="text-[13px] text-ink-muted">
+                          {grant.permissionLevel}
+                          {grant.externalUser ? ` · @${grant.externalUser}` : ''}
+                        </div>
+                        {grant.stalled && (
+                          <div className="text-[13px] text-danger">
+                            Could not remove yet{grant.syncError ? `: ${grant.syncError}` : ''}.
+                            Remove them in GitHub if this continues.
+                          </div>
+                        )}
                       </td>
                       <td className="hidden px-4 py-2.5 sm:table-cell">
                         <GrantStatusBadge status={grant.status} />

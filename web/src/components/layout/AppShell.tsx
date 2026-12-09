@@ -6,11 +6,13 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import {
   Building2,
   BarChart3,
+  Bell,
   ClipboardCheck,
   KeyRound,
   LayoutDashboard,
   Library,
   Menu,
+  ScrollText,
   ShieldCheck,
   Users,
   X,
@@ -19,6 +21,7 @@ import { useEffect, type ComponentType } from 'react';
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router';
 import { LogoMark } from '@/components/ui/Logo';
 import { useSession } from '@/features/auth/useSession';
+import { useUnreadCount } from '@/features/notifications/notificationsApi';
 import { useReviewCount } from '@/features/requests/requestsApi';
 import type { Permission } from '@/features/auth/authApi';
 import { rememberWorkspace } from '@/features/workspaces/HomeRedirect';
@@ -36,6 +39,8 @@ interface NavItem {
   end?: boolean;
   /** Shows the number of requests waiting for the reviewer. */
   showReviewCount?: boolean;
+  /** Shows the number of unread notifications. */
+  showUnreadCount?: boolean;
 }
 
 const NAV_SECTIONS: { heading?: string; items: NavItem[] }[] = [
@@ -45,6 +50,7 @@ const NAV_SECTIONS: { heading?: string; items: NavItem[] }[] = [
       { to: 'resources', label: 'Resources', icon: Library, permission: 'resources:read' },
       { to: 'my-access', label: 'My access', icon: KeyRound, permission: 'requests:create' },
       { to: 'usage', label: 'Usage', icon: BarChart3, permission: 'requests:create' },
+      { to: 'notifications', label: 'Notifications', icon: Bell, showUnreadCount: true },
     ],
   },
   {
@@ -70,6 +76,7 @@ const NAV_SECTIONS: { heading?: string; items: NavItem[] }[] = [
         icon: Building2,
         permission: 'departments:manage',
       },
+      { to: 'audit', label: 'Audit log', icon: ScrollText, permission: 'audit:read' },
     ],
   },
 ];
@@ -79,6 +86,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const workspace = useWorkspace();
   const canReview = workspace?.permissions.includes('requests:review') ?? false;
   const reviewCount = useReviewCount(workspace?.organizationId ?? '', canReview).data?.open ?? 0;
+  const unreadCount = useUnreadCount(workspace?.organizationId ?? '').data?.unread ?? 0;
   if (!session || !workspace) return null;
 
   return (
@@ -114,6 +122,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 >
                   <item.icon className="size-4" aria-hidden />
                   {item.label}
+                  {item.showUnreadCount && unreadCount > 0 && (
+                    <span
+                      className="ml-auto rounded-full bg-accent px-1.5 text-xs font-medium text-accent-ink"
+                      aria-label={`${unreadCount} unread`}
+                    >
+                      {unreadCount}
+                    </span>
+                  )}
                   {item.showReviewCount && reviewCount > 0 && (
                     <span
                       className="ml-auto rounded-full bg-accent px-1.5 text-xs font-medium text-accent-ink"

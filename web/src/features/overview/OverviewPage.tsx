@@ -11,6 +11,7 @@ import { useInvitations, useMembers } from '@/features/members/membersApi';
 import { useMyRequests, useReviewCount } from '@/features/requests/requestsApi';
 import { useResources } from '@/features/resources/resourcesApi';
 import { useCan, useWorkspace } from '@/features/workspaces/useWorkspace';
+import { AnalyticsPanel } from './AnalyticsPanel';
 import { formatRelative } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
@@ -128,6 +129,8 @@ export function OverviewPage() {
           </ul>
         )}
       </section>
+
+      <AnalyticsPanel />
 
       {isAdmin && (
         <section

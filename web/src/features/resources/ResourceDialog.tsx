@@ -2,7 +2,7 @@
  * Admin form to create or edit a resource and its access policy.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -37,6 +37,8 @@ const schema = z.object({
   mechanism: z.string().min(1),
   gatewayProvider: z.string(),
   allowedModelsText: z.string(),
+  githubOwner: z.string().trim(),
+  githubRepo: z.string().trim(),
   requestsPerMinute: z.number().int().min(1, 'Enter at least 1').max(600, 'The maximum is 600'),
   dailyRequestLimit: z
     .number()
@@ -57,7 +59,7 @@ const schema = z.object({
 type Form = z.infer<typeof schema>;
 
 /** Only mechanisms KeyRelay can deliver today are offered. */
-const SELECTABLE_MECHANISMS: AccessMechanism[] = ['vault', 'gateway'];
+const SELECTABLE_MECHANISMS: AccessMechanism[] = ['vault', 'gateway', 'direct'];
 
 interface Props {
   orgId: string;
@@ -73,6 +75,7 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
   const {
     register,
     control,
+    getValues,
     setValue,
     handleSubmit,
     setError,
@@ -87,9 +90,13 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
       mechanism: resource?.mechanism ?? 'gateway',
       gatewayProvider: resource?.gateway?.provider ?? 'gemini',
       allowedModelsText: resource?.gateway?.allowedModels.join(', ') ?? '',
+      githubOwner: resource?.direct?.owner ?? '',
+      githubRepo: resource?.direct?.repo ?? '',
       requestsPerMinute: resource?.gateway?.requestsPerMinute ?? 20,
       dailyRequestLimit: resource?.gateway?.dailyRequestLimit ?? 1000,
-      levelsText: resource?.permissionLevels.join(', ') ?? 'read, write',
+      levelsText:
+        resource?.permissionLevels.join(', ') ??
+        (resource?.mechanism === 'direct' ? 'pull, push' : 'read, write'),
       maxDurationHours: resource?.maxDurationHours ?? 24 * 7,
       requiresApproval: resource?.requiresApproval ?? true,
       allowedDepartmentIds: resource?.allowedDepartmentIds ?? [],
@@ -98,6 +105,16 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
 
   const maxDurationHours = useWatch({ control, name: 'maxDurationHours' });
   const mechanism = useWatch({ control, name: 'mechanism' });
+
+  // GitHub only knows "pull" and "push", so the level list follows the delivery method while it is
+  // still one of the two defaults. Anything the admin typed themselves is left alone.
+  useEffect(() => {
+    if (resource) return;
+    const current = getValues('levelsText').trim();
+    const defaults = ['read, write', 'pull, push'];
+    if (!defaults.includes(current)) return;
+    setValue('levelsText', mechanism === 'direct' ? 'pull, push' : 'read, write');
+  }, [mechanism, resource, getValues, setValue]);
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     const payload = {
@@ -126,6 +143,15 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
         await create.mutateAsync({
           ...payload,
           mechanism: values.mechanism as AccessMechanism,
+          ...(values.mechanism === 'direct'
+            ? {
+                direct: {
+                  provider: 'github' as const,
+                  owner: values.githubOwner,
+                  repo: values.githubRepo,
+                },
+              }
+            : {}),
           ...(values.mechanism === 'gateway'
             ? {
                 gateway: {
@@ -182,11 +208,7 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
         </div>
         <Field
           label="How access is delivered"
-          hint={
-            resource
-              ? 'The delivery method cannot be changed after creation.'
-              : 'Direct provider access, such as GitHub, is not available yet.'
-          }
+          hint={resource ? 'The delivery method cannot be changed after creation.' : undefined}
         >
           <SelectInput disabled={Boolean(resource)} {...register('mechanism')}>
             {(resource ? [resource.mechanism] : SELECTABLE_MECHANISMS).map((mechanism) => (
@@ -196,6 +218,37 @@ export function ResourceDialog({ orgId, open, onOpenChange, resource }: Props) {
             ))}
           </SelectInput>
         </Field>
+
+        {mechanism === 'direct' && (
+          <fieldset className="flex flex-col gap-4 rounded-panel border border-border p-3">
+            <legend className="px-1 text-[13px] font-medium">GitHub repository</legend>
+            <p className="text-[13px] text-ink-muted">
+              KeyRelay invites people as collaborators and removes them when access ends. Store a
+              fine-grained token with Administration access to this repository as the credential.
+              Allowed levels are pull (read) and push (write).
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Owner"
+                error={errors.githubOwner?.message}
+                hint="User or organization name."
+              >
+                <TextInput
+                  disabled={Boolean(resource)}
+                  spellCheck={false}
+                  {...register('githubOwner')}
+                />
+              </Field>
+              <Field label="Repository" error={errors.githubRepo?.message}>
+                <TextInput
+                  disabled={Boolean(resource)}
+                  spellCheck={false}
+                  {...register('githubRepo')}
+                />
+              </Field>
+            </div>
+          </fieldset>
+        )}
 
         {mechanism === 'gateway' && (
           <fieldset className="flex flex-col gap-4 rounded-panel border border-border p-3">

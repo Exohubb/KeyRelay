@@ -52,6 +52,7 @@ export interface Resource {
   requiresApproval: boolean;
   allowedDepartmentIds: string[];
   gateway: GatewaySettings | null;
+  direct: { provider: 'github'; owner: string; repo: string } | null;
   /** False until a credential is stored: nobody can be given access yet. */
   ready: boolean;
   credentialRejectedAt: string | null;
@@ -78,6 +79,7 @@ export interface ResourceInput {
   requiresApproval: boolean;
   allowedDepartmentIds: string[];
   gateway?: Partial<GatewaySettings>;
+  direct?: { provider: 'github'; owner: string; repo: string };
 }
 
 export const RESOURCE_PAGE_SIZE = 20;

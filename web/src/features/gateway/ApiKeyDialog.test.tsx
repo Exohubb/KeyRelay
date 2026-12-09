@@ -10,10 +10,19 @@ import { ApiKeyDialog } from './ApiKeyDialog';
 
 const grant: Grant = {
   id: 'g1',
-  resource: { id: 'r1', name: 'Gemini API', provider: 'Google', maxDurationHours: 168 },
+  resource: {
+    id: 'r1',
+    name: 'Gemini API',
+    provider: 'Google',
+    maxDurationHours: 168,
+    githubRepo: null,
+  },
   user: { id: 'u1', name: 'Eli', email: 'eli@acme.test' },
   permissionLevel: 'read',
   mechanism: 'gateway',
+  externalUser: null,
+  syncError: null,
+  stalled: false,
   status: 'active',
   expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
   createdAt: new Date().toISOString(),

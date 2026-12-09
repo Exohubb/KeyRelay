@@ -24,13 +24,13 @@ const GRANT_STATUS: Record<string, StatusStyle> = {
   active: { label: 'Active', icon: CircleCheck, className: 'bg-success-soft text-success' },
   approved: { label: 'Approved', icon: LoaderCircle, className: 'bg-accent-soft text-accent' },
   provisioning: {
-    label: 'Provisioning',
+    label: 'Waiting for provider',
     icon: LoaderCircle,
     className: 'bg-accent-soft text-accent',
   },
   expired: { label: 'Expired', icon: Clock, className: 'bg-subtle text-ink-muted' },
   revocation_pending: {
-    label: 'Revoking',
+    label: 'Removing access',
     icon: TriangleAlert,
     className: 'bg-warning-soft text-warning',
   },

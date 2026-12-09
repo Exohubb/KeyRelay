@@ -14,7 +14,9 @@ export type Permission =
   | 'resources:manage'
   | 'requests:create'
   | 'requests:review'
-  | 'grants:manage';
+  | 'grants:manage'
+  | 'audit:read'
+  | 'analytics:read';
 
 export interface Workspace {
   organizationId: string;
@@ -25,7 +27,7 @@ export interface Workspace {
 }
 
 export interface Session {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; githubUsername: string | null };
   workspaces: Workspace[];
   csrfToken: string;
 }

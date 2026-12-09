@@ -10,6 +10,8 @@ import { DepartmentsPage } from '@/features/departments/DepartmentsPage';
 import { InvitePage } from '@/features/invitations/InvitePage';
 import { PeoplePage } from '@/features/members/PeoplePage';
 import { ActiveAccessPage } from '@/features/grants/ActiveAccessPage';
+import { AuditPage } from '@/features/audit/AuditPage';
+import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { ApprovalsPage } from '@/features/requests/ApprovalsPage';
 import { MyAccessPage } from '@/features/requests/MyAccessPage';
 import { ResourcesPage } from '@/features/resources/ResourcesPage';
@@ -32,6 +34,11 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { index: true, element: <OverviewPage /> },
+          { path: 'notifications', element: <NotificationsPage /> },
+          {
+            element: <RequirePermission permission="audit:read" />,
+            children: [{ path: 'audit', element: <AuditPage /> }],
+          },
           {
             element: <RequirePermission permission="resources:read" />,
             children: [{ path: 'resources', element: <ResourcesPage /> }],

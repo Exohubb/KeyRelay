@@ -7,10 +7,19 @@ import type { AccessMechanism } from '@/features/resources/resourcesApi';
 
 export interface Grant {
   id: string;
-  resource: { id: string; name: string; provider: string | null; maxDurationHours: number };
+  resource: {
+    id: string;
+    name: string;
+    provider: string | null;
+    maxDurationHours: number;
+    githubRepo: string | null;
+  };
   user: { id: string; name: string; email: string };
   permissionLevel: string;
   mechanism: AccessMechanism;
+  externalUser: string | null;
+  syncError: string | null;
+  stalled: boolean;
   status: string;
   expiresAt: string;
   createdAt: string;
@@ -18,7 +27,7 @@ export interface Grant {
   revocationReason: string | null;
 }
 
-export type GrantStatusFilter = 'active' | 'expired' | 'revoked' | '';
+export type GrantStatusFilter = 'current' | 'ending' | 'expired' | 'revoked' | '';
 export const GRANT_PAGE_SIZE = 20;
 
 export const useMyGrants = (orgId: string) =>

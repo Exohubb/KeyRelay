@@ -302,6 +302,9 @@ export function ResourcesPage() {
                                 permissionLevels: resource.permissionLevels,
                                 maxDurationHours: resource.maxDurationHours,
                                 requiresApproval: resource.requiresApproval,
+                                githubRepo: resource.direct
+                                  ? `${resource.direct.owner}/${resource.direct.repo}`
+                                  : undefined,
                               })
                             }
                             onRenew={() =>

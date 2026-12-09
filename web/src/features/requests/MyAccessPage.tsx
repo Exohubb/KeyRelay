@@ -79,6 +79,23 @@ export function MyAccessPage() {
                         ? `revoked ${grant.revokedAt ? formatDate(grant.revokedAt) : ''}`
                         : `ended ${formatDate(grant.expiresAt)}`}
                   </div>
+                  {grant.status === 'provisioning' && grant.mechanism === 'direct' && (
+                    <div className="text-[13px] text-ink-muted">
+                      GitHub invited @{grant.externalUser}. Accept the invitation for{' '}
+                      {grant.resource.githubRepo} to start.
+                    </div>
+                  )}
+                  {grant.status === 'revocation_pending' && (
+                    <div className="text-[13px] text-warning">
+                      Being removed from GitHub. This is confirmed when GitHub shows the account is
+                      gone.
+                    </div>
+                  )}
+                  {grant.status === 'failed' && (
+                    <div className="text-[13px] text-danger">
+                      Could not set this up with GitHub. You can request it again.
+                    </div>
+                  )}
                   {grant.status === 'revoked' && grant.revocationReason && (
                     <div className="text-[13px] text-ink-muted">
                       Reason: {grant.revocationReason}

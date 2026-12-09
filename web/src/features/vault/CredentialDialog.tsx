@@ -26,7 +26,8 @@ function Body({ orgId, resource }: { orgId: string; resource: Resource }) {
   const [secret, setSecret] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VerifyResult | null>(null);
-  const isGateway = resource.mechanism === 'gateway';
+  // Gateway and GitHub credentials are used by KeyRelay itself and never shown. Only vault ones are shared.
+  const isManaged = resource.mechanism !== 'vault';
   const hasCredential = (versions.data?.length ?? 0) > 0;
 
   const submit = () => {
@@ -45,9 +46,11 @@ function Body({ orgId, resource }: { orgId: string; resource: Resource }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-ink-muted">
-        {isGateway
+        {resource.mechanism === 'gateway'
           ? 'Used only by the API gateway to call the provider. It is never shown to anyone, not even admins.'
-          : 'Shown to people who have active access, and every view is recorded in the audit log.'}{' '}
+          : resource.mechanism === 'direct'
+            ? 'Used only to invite and remove people on GitHub. Use a fine-grained token limited to this repository. It is never shown to anyone, not even admins.'
+            : 'Shown to people who have active access, and every view is recorded in the audit log.'}{' '}
         Stored encrypted. Only the last four characters are ever displayed.
       </p>
 
@@ -116,7 +119,7 @@ function Body({ orgId, resource }: { orgId: string; resource: Resource }) {
           />
         </Field>
         <div className="flex flex-wrap justify-between gap-2">
-          {isGateway && hasCredential ? (
+          {isManaged && hasCredential ? (
             <Button
               loading={verify.isPending}
               onClick={() =>

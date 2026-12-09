@@ -4,16 +4,17 @@
  * the server checks them again.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { DurationInput } from '@/components/ui/DurationInput';
-import { Field, SelectInput, TextArea } from '@/components/ui/Field';
+import { Field, SelectInput, TextArea, TextInput } from '@/components/ui/Field';
 import { applyServerErrors } from '@/lib/formErrors';
 import { formatDuration } from '@/lib/format';
+import { useSession } from '@/features/auth/useSession';
 import { useRequestMutations } from './requestsApi';
 
 export type RequestTarget =
@@ -24,6 +25,8 @@ export type RequestTarget =
       permissionLevels: string[];
       maxDurationHours: number;
       requiresApproval: boolean;
+      /** Set for GitHub resources: the person must say which GitHub account to invite. */
+      githubRepo?: string | undefined;
     }
   | {
       kind: 'renewal';
@@ -46,6 +49,7 @@ function buildSchema(maxDurationHours: number) {
       .trim()
       .min(10, 'Explain why you need access (at least 10 characters)')
       .max(500),
+    githubUsername: z.string().trim().max(39),
   });
 }
 type Form = z.infer<ReturnType<typeof buildSchema>>;
@@ -68,9 +72,12 @@ function RequestForm({
   const { create, renew } = useRequestMutations(orgId);
   const [formError, setFormError] = useState<string | null>(null);
   const isRenewal = target.kind === 'renewal';
+  const { data: session } = useSession();
+  const savedGithubUsername = session?.user?.githubUsername;
   const {
     register,
     control,
+    getValues,
     setValue,
     handleSubmit,
     setError,
@@ -82,16 +89,33 @@ function RequestForm({
         target.kind === 'new' ? (target.permissionLevels[0] ?? '') : target.permissionLevel,
       durationHours: Math.min(24, target.maxDurationHours),
       reason: '',
+      githubUsername: savedGithubUsername ?? '',
     },
   });
 
   const durationHours = useWatch({ control, name: 'durationHours' });
+
+  // Defaults are read once, so a saved username that arrives later is filled in unless the person already typed one.
+  useEffect(() => {
+    if (savedGithubUsername && !getValues('githubUsername'))
+      setValue('githubUsername', savedGithubUsername);
+  }, [savedGithubUsername, getValues, setValue]);
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
+    if (target.kind === 'new' && target.githubRepo && !values.githubUsername) {
+      setError('githubUsername', { message: 'Enter your GitHub username' });
+      return;
+    }
     try {
       const result =
         target.kind === 'new'
-          ? await create.mutateAsync({ resourceId: target.resourceId, ...values })
+          ? await create.mutateAsync({
+              resourceId: target.resourceId,
+              permissionLevel: values.permissionLevel,
+              durationHours: values.durationHours,
+              reason: values.reason,
+              ...(target.githubRepo ? { githubUsername: values.githubUsername } : {}),
+            })
           : await renew.mutateAsync({
               grantId: target.grantId,
               durationHours: values.durationHours,
@@ -137,6 +161,15 @@ function RequestForm({
           onChange={(hours) => setValue('durationHours', hours, { shouldValidate: isSubmitted })}
         />
       </Field>
+      {target.kind === 'new' && target.githubRepo && (
+        <Field
+          label="GitHub username"
+          error={errors.githubUsername?.message}
+          hint={`GitHub will invite this account to ${target.githubRepo}. You must accept the invitation for access to start.`}
+        >
+          <TextInput autoComplete="off" spellCheck={false} {...register('githubUsername')} />
+        </Field>
+      )}
       <Field label="Reason" error={errors.reason?.message} hint="Reviewers see this when deciding.">
         <TextArea {...register('reason')} />
       </Field>

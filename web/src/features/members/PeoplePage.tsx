@@ -15,18 +15,21 @@ import { useDepartments } from '@/features/departments/departmentsApi';
 import { useCan, useWorkspace } from '@/features/workspaces/useWorkspace';
 import { errorMessage } from '@/lib/formErrors';
 import { InviteDialog } from './InviteDialog';
+import { OffboardDialog } from './OffboardDialog';
 import {
   PAGE_SIZE,
   useInvitationMutations,
   useInvitations,
   useMembers,
   useUpdateMember,
+  type Member,
   type MemberFilters,
 } from './membersApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 function MembersTable({ orgId, canManage }: { orgId: string; canManage: boolean }) {
+  const [offboarding, setOffboarding] = useState<Member | null>(null);
   const { data: session } = useSession();
   const [filters, setFilters] = useState<MemberFilters>({ page: 1, search: '', role: '' });
   const { data, error, isPending, isPlaceholderData, refetch } = useMembers(orgId, filters);
@@ -122,6 +125,11 @@ function MembersTable({ orgId, canManage }: { orgId: string; canManage: boolean 
                   <th scope="col" className="hidden px-4 py-2 font-medium lg:table-cell">
                     Joined
                   </th>
+                  {canManage && (
+                    <th scope="col" className="w-24 px-4 py-2">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -184,6 +192,20 @@ function MembersTable({ orgId, canManage }: { orgId: string; canManage: boolean 
                       <td className="hidden px-4 py-2.5 text-ink-muted lg:table-cell">
                         {dateFormat.format(new Date(member.joinedAt))}
                       </td>
+                      {canManage && (
+                        <td className="px-4 py-2.5 text-right">
+                          {!isSelf && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Offboard ${member.name}`}
+                              onClick={() => setOffboarding(member)}
+                            >
+                              Offboard
+                            </Button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -216,6 +238,7 @@ function MembersTable({ orgId, canManage }: { orgId: string; canManage: boolean 
           </div>
         </div>
       )}
+      <OffboardDialog orgId={orgId} member={offboarding} onClose={() => setOffboarding(null)} />
     </section>
   );
 }

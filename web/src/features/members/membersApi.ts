@@ -65,6 +65,29 @@ export function useUpdateMember(orgId: string) {
   });
 }
 
+export interface OffboardingResult {
+  alreadyOffboarded: boolean;
+  revokedNow: number;
+  awaitingProviderConfirmation: number;
+  cancelledRequests: number;
+  stoppedManaging: number;
+}
+
+export function useOffboardMember(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) =>
+      apiRequest<OffboardingResult>(`/orgs/${orgId}/members/${userId}/offboard`, {
+        method: 'POST',
+      }),
+    onSettled: () => {
+      for (const area of ['members', 'grants', 'requests', 'analytics']) {
+        void queryClient.invalidateQueries({ queryKey: ['org', orgId, area] });
+      }
+    },
+  });
+}
+
 export const useInvitations = (orgId: string, enabled: boolean) =>
   useQuery({
     queryKey: ['org', orgId, 'invitations'],
