@@ -6,18 +6,34 @@ import type { Types } from 'mongoose';
 import { conflict, notFound, validationFailed } from '../../shared/errors.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { MembershipModel } from '../members/membership.model.js';
+import { UserModel } from '../users/user.model.js';
 import { DepartmentModel } from './department.model.js';
 import type { CreateDepartmentInput, UpdateDepartmentInput } from './departments.schemas.js';
 
-const toPublicDepartment = (department: {
+interface DepartmentLike {
   _id: Types.ObjectId;
   name: string;
   managerIds: Types.ObjectId[];
-}) => ({
-  id: department._id.toString(),
-  name: department.name,
-  managerIds: department.managerIds.map((id) => id.toString()),
-});
+}
+
+/** Shapes departments for the API, resolving manager ids to names in a single query. */
+async function toPublicDepartments(departments: DepartmentLike[]) {
+  const managerIds = [...new Set(departments.flatMap((d) => d.managerIds.map(String)))];
+  const users = await UserModel.find({ _id: { $in: managerIds } })
+    .select('name')
+    .lean();
+  const namesById = new Map(users.map((user) => [user._id.toString(), user.name]));
+
+  return departments.map((department) => ({
+    id: department._id.toString(),
+    name: department.name,
+    managerIds: department.managerIds.map(String),
+    managers: department.managerIds.flatMap((id) => {
+      const name = namesById.get(id.toString());
+      return name ? [{ id: id.toString(), name }] : [];
+    }),
+  }));
+}
 
 async function assertValidManagers(organizationId: Types.ObjectId, managerIds: string[]) {
   if (managerIds.length === 0) return;
@@ -47,7 +63,7 @@ const rethrowDuplicateName = (error: unknown): never => {
 
 export async function listDepartments(organizationId: Types.ObjectId) {
   const departments = await DepartmentModel.find({ organizationId }).sort({ name: 1 }).lean();
-  return departments.map(toPublicDepartment);
+  return toPublicDepartments(departments);
 }
 
 export async function createDepartment(
@@ -69,7 +85,7 @@ export async function createDepartment(
     metadata: { name: input.name },
     ip,
   });
-  return toPublicDepartment(department);
+  return (await toPublicDepartments([department]))[0];
 }
 
 export async function updateDepartment(
@@ -97,7 +113,7 @@ export async function updateDepartment(
     metadata: { ...input },
     ip,
   });
-  return toPublicDepartment(department);
+  return (await toPublicDepartments([department]))[0];
 }
 
 export async function deleteDepartment(

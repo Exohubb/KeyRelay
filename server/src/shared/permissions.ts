@@ -19,3 +19,10 @@ export type Permission = keyof typeof PERMISSIONS;
 export function hasPermission(role: Role, permission: Permission): boolean {
   return (PERMISSIONS[permission] as readonly Role[]).includes(role);
 }
+
+/** Permissions granted to a role, sent to the web app so it never duplicates the matrix. */
+export function permissionsForRole(role: Role): Permission[] {
+  return (Object.keys(PERMISSIONS) as Permission[]).filter((permission) =>
+    hasPermission(role, permission),
+  );
+}

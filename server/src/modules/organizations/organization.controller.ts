@@ -3,6 +3,7 @@
  */
 import type { RequestHandler } from 'express';
 import { sendData } from '../../shared/http.js';
+import { permissionsForRole } from '../../shared/permissions.js';
 import { getAuth, getClientInfo, getTenant } from '../../shared/requestContext.js';
 import {
   createOrganization,
@@ -19,5 +20,9 @@ export const create: RequestHandler = async (req, res) => {
 export const show: RequestHandler = async (req, res) => {
   const tenant = getTenant(req);
   const organization = await getOrganization(tenant.organizationId);
-  sendData(res, { ...toPublicOrganization(organization), role: tenant.role });
+  sendData(res, {
+    ...toPublicOrganization(organization),
+    role: tenant.role,
+    permissions: permissionsForRole(tenant.role),
+  });
 };

@@ -20,6 +20,7 @@ describe('departments', () => {
     });
     expect(created.status).toBe(201);
     expect(created.body.data.managerIds).toEqual([manager.userId]);
+    expect(created.body.data.managers).toEqual([{ id: manager.userId, name: 'Mia' }]);
 
     const renamed = await admin.patch(`/orgs/${orgId}/departments/${created.body.data.id}`, {
       name: 'Platform',

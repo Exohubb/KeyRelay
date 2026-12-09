@@ -3,6 +3,7 @@
  */
 import type { Types } from 'mongoose';
 import { conflict, unauthenticated } from '../../shared/errors.js';
+import { permissionsForRole } from '../../shared/permissions.js';
 import { MembershipModel } from '../members/membership.model.js';
 import { OrganizationModel } from '../organizations/organization.model.js';
 import { UserModel, type UserRecord } from '../users/user.model.js';
@@ -53,6 +54,7 @@ export async function listUserWorkspaces(userId: Types.ObjectId) {
             name: organization.name,
             slug: organization.slug,
             role: membership.role,
+            permissions: permissionsForRole(membership.role),
           },
         ]
       : [];

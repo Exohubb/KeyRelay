@@ -13,11 +13,11 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done and verified, `[!]` blocked
 
 ## Phase 2: Identity and tenancy
 
-- [ ] Sign-up, sign-in, sessions, CSRF
-- [ ] Organizations and memberships
-- [ ] Invitations
-- [ ] Departments and managers
-- [ ] RBAC middleware and tenant isolation tests
+- [x] Sign-up, sign-in, sessions, CSRF
+- [x] Organizations and memberships
+- [x] Invitations
+- [x] Departments and managers
+- [x] RBAC middleware and tenant isolation tests
 
 ## Phase 3: Catalog and requests
 
