@@ -16,6 +16,8 @@ const environmentSchema = z.object({
   MONGODB_URI: z.string().startsWith('mongodb', 'must be a MongoDB connection string'),
   REDIS_URL: z.string().startsWith('redis', 'must be a Redis connection string').optional(),
   WEB_ORIGIN: z.url(),
+  /** Public base URL of this API, shown to employees as the gateway address. */
+  PUBLIC_API_URL: z.url().default('http://localhost:4000'),
   ENCRYPTION_KEY: base64Key32Bytes,
   SESSION_TTL_HOURS: z.coerce
     .number()
