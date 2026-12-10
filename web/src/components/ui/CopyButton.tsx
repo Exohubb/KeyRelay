@@ -7,7 +7,16 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from './Button';
 
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+export function CopyButton({
+  value,
+  label = 'Copy',
+  ariaLabel,
+}: {
+  value: string;
+  label?: string;
+  /** Distinguishes several copy buttons on one screen for screen readers. */
+  ariaLabel?: string;
+}) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -21,7 +30,7 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
   };
 
   return (
-    <Button size="sm" onClick={() => void copy()}>
+    <Button size="sm" aria-label={ariaLabel} onClick={() => void copy()}>
       {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
       {copied ? 'Copied' : label}
     </Button>
