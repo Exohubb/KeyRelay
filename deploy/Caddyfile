@@ -1,0 +1,27 @@
+# Public entry point. Caddy gets and renews the HTTPS certificate for $DOMAIN by itself.
+#
+# /api and /gateway go straight to the API, and only the static app goes to the web container.
+# The API trusts exactly one proxy hop for the visitor's address, so Caddy must be the only proxy
+# in front of it. Sending these through the web container's nginx would add a second hop and make
+# every visitor look like the same address, which would break per-person rate limits.
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy server:4000
+	}
+
+	# Model answers can stream and take a while: no buffering, and a generous timeout.
+	handle /gateway/* {
+		reverse_proxy server:4000 {
+			flush_interval -1
+			transport http {
+				response_header_timeout 150s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+}

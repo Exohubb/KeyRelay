@@ -1,0 +1,42 @@
+# Production overlay: the full stack behind Caddy with automatic HTTPS.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d --build
+#
+# Needs a `.env` file next to this one (never committed) with:
+#   DOMAIN=keyrelay.example.com          a name that points at this machine, ports 80 and 443 open
+#   ENCRYPTION_KEY=...                   openssl rand -base64 32. Losing it makes stored credentials unreadable
+#
+# HTTPS is required, not optional: in production the session cookie is marked Secure, so sign-in
+# does not work over plain HTTP.
+services:
+  mongo:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped
+  server:
+    restart: unless-stopped
+    environment:
+      WEB_ORIGIN: https://${DOMAIN:?Set DOMAIN in .env}
+      PUBLIC_API_URL: https://${DOMAIN}
+  worker:
+    restart: unless-stopped
+    environment:
+      WEB_ORIGIN: https://${DOMAIN}
+      PUBLIC_API_URL: https://${DOMAIN}
+  web:
+    restart: unless-stopped
+  caddy:
+    profiles: [full]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [server, web]
+    ports: ['80:80', '443:443']
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  caddy-data:
+  caddy-config:
