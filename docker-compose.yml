@@ -1,13 +1,48 @@
-# Local development services. The API and web app run on the host with npm.
-# Usage: docker compose up -d   (or: podman compose up -d)
+# Local services for development (default): MongoDB and Redis, with the API and web app run on the host.
+#   docker compose up -d
+#
+# Full stack in containers (API, worker, web) for a demo or a smoke test:
+#   ENCRYPTION_KEY=$(openssl rand -base64 32) docker compose --profile full up -d --build
+# Then open http://localhost:8080. The encryption key is required and is never stored in this file.
 services:
   mongo:
     image: mongo:8
     ports: ['127.0.0.1:27017:27017']
     volumes: [mongo-data:/data/db]
   redis:
-    image: valkey/valkey:8
+    image: redis:7
     ports: ['127.0.0.1:6379:6379']
+
+  server:
+    profiles: [full]
+    build: { context: ., dockerfile: server/Dockerfile }
+    depends_on: [mongo, redis]
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/keyrelay
+      REDIS_URL: redis://redis:6379
+      WEB_ORIGIN: http://localhost:8080
+      PUBLIC_API_URL: http://localhost:8080
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY (openssl rand -base64 32)}
+      NODE_ENV: production
+
+  worker:
+    profiles: [full]
+    build: { context: ., dockerfile: server/Dockerfile }
+    command: ['node', 'dist/worker/index.js']
+    depends_on: [mongo, redis]
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/keyrelay
+      REDIS_URL: redis://redis:6379
+      WEB_ORIGIN: http://localhost:8080
+      PUBLIC_API_URL: http://localhost:8080
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY (openssl rand -base64 32)}
+      NODE_ENV: production
+
+  web:
+    profiles: [full]
+    build: { context: ., dockerfile: web/Dockerfile }
+    depends_on: [server]
+    ports: ['127.0.0.1:8080:80']
 
 volumes:
   mongo-data:
