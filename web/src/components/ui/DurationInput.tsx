@@ -45,7 +45,7 @@ export function DurationInput({ value, onChange, id, ...aria }: DurationInputPro
       />
       <SelectInput
         aria-label="Duration unit"
-        className="w-[5.5rem] shrink-0"
+        className="w-[6.5rem] shrink-0"
         value={unit}
         onChange={(event) => {
           const nextUnit = event.target.value as Unit;
