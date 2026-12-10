@@ -12,7 +12,8 @@ How KeyRelay protects credentials and access, and where the limits are. Each sta
 
 ## Retrieval
 
-- **Vault resources:** an admin or a person with an active grant can reveal the secret. The audit entry is written before the secret is returned, so no reveal happens without a record. Reveals are limited to 10 per minute per person.
+- **Vault resources:** only a person with an active grant can reveal the secret. Admins store and replace credentials but cannot view them, so the people who manage secrets do not use them. The audit entry is written before the secret is returned, so no reveal happens without a record. Reveals are limited to 10 per minute per person.
+- **Admins and access:** admins cannot request, renew or hold access, create gateway keys or reveal secrets. The gateway also refuses a key whose owner is now an admin, and a person cannot be made an admin while they still hold access or have open requests.
 - **Gateway resources:** the provider key is never returned by any endpoint, to anyone. It is decrypted only inside the gateway for one upstream call.
 - Responses that carry secrets send `Cache-Control: no-store`.
 - Revoking access stops further reveals. It cannot recall a secret already copied, and the interface says so.

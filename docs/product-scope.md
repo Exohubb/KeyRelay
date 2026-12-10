@@ -12,7 +12,7 @@ Roles are assigned per organization membership, so one user can belong to severa
 
 | Role       | Can do                                                                                                                                                                                             |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `admin`    | Everything in the organization: members, departments, integrations, resources, vault, policies, offboarding, audit logs.                                                                           |
+| `admin`    | Runs the organization: members, departments, integrations, resources, vault, policies, offboarding, audit logs. Never requests, holds or views access.                                             |
 | `manager`  | Review requests from members of the departments they manage, approve with modified duration/permission/limits, request more information, revoke grants they approved or that belong to their team. |
 | `employee` | Browse the catalog, request access, track requests, retrieve approved access, request renewal, view own usage.                                                                                     |
 
@@ -86,7 +86,7 @@ A partial unique index allows only one open request per user, resource and organ
 
 ## Approval rules (implemented)
 
-- A request needs a reviewer other than its requester. Admins can review anyone's request except their own. Managers can review requests from members of departments they manage.
+- A request needs a reviewer other than its requester. Admins can review anyone's request, but cannot make requests themselves: they manage the platform and never hold access. Managers can review requests from members of departments they manage.
 - Reviewers can approve with a different permission level or a shorter duration, within the resource policy. They can also reject (a reason is required) or ask a question, which returns the request to the requester until they reply.
 - A request moves out of the open state with a single conditional update, so concurrent decisions cannot both succeed.
 - One open request and one live grant are allowed per person and resource, enforced by partial unique indexes.

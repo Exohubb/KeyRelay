@@ -28,7 +28,7 @@ KeyRelay does not pretend every tool can be managed the same way. Each resource 
 
 ## What you can do
 
-**Admin:** create a workspace, invite people, set up departments and managers, add resources with an access policy (levels, maximum duration, approval, department limits), store credentials, review active access and usage, revoke instantly, offboard people, search the audit log.
+**Admin:** runs the platform and never uses access (no requests, keys or viewing stored secrets). Create a workspace, invite people, set up departments and managers, add resources with an access policy (levels, maximum duration, approval, department limits), store credentials, review active access and usage, revoke instantly, offboard people, search the audit log.
 
 **Manager:** review requests from the departments you manage. Approve (optionally with a shorter duration, lower level or lower daily limit), reject with a reason, or ask a question. Revoke access for your team. See your team's usage.
 
@@ -122,7 +122,7 @@ npm run dev:worker                      # background worker (second terminal)
 npm run dev:web                         # web app on http://localhost:5173 (third terminal)
 ```
 
-Open http://localhost:5173, create an account and a workspace. There are no built-in demo accounts: the first person to sign up creates a workspace and becomes its admin, then invites others. Invitation links are shown to the admin once, because email delivery is not implemented. Copy the link and open it in a private window to join as a second person.
+Open http://localhost:5173, create an account and a workspace. There are no built-in demo accounts: the first person to sign up creates a workspace and becomes its admin, then invites others. Invitation links are shown to the admin once, because email delivery is not implemented. Copy the link and open it in a private window to join as a second person. Admins cannot request access, so use a manager or employee account to try the request flow.
 
 ### Full stack in containers
 

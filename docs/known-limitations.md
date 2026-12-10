@@ -18,7 +18,7 @@ This list is kept current as features are built. It describes what the software 
 
 ## Access requests and grants
 
-- **No self-approval.** Nobody can approve their own request, including admins, so a workspace needs a second admin to approve an admin's request. Resources that do not require approval grant access immediately.
+- **No self-approval.** Nobody can approve their own request. Admins cannot request access at all (they manage the platform and do not use it), so a person who needs to both manage and use access needs two accounts, or a manager or employee role. Resources that do not require approval grant access immediately.
 - **Managers act on departments, not individuals.** A manager reviews requests from members of the departments they manage. A person with no department has no manager and can only be reviewed by an admin.
 - **Renewal only for active access.** Expired or revoked access needs a new request, not a renewal.
 - **Granted access is delivered by the resource's mechanism.** Vault and gateway access is active at approval. GitHub access starts only after the person accepts the invitation, and ends only after GitHub confirms removal.

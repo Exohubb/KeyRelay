@@ -17,11 +17,12 @@ Base path `/api/v1`. JSON only. This list was generated from the route definitio
 | ------------------------------------------------------------ | :---: | :-----: | :------: |
 | `members:read`                                               |  yes  |   yes   |          |
 | `members:manage`, `invitations:manage`, `departments:manage` |  yes  |         |          |
-| `departments:read`, `resources:read`, `requests:create`      |  yes  |   yes   |   yes    |
+| `departments:read`, `resources:read`                         |  yes  |   yes   |   yes    |
+| `requests:create` (ask for, renew and use access)            |       |   yes   |   yes    |
 | `resources:manage`, `audit:read`                             |  yes  |         |          |
 | `requests:review`, `grants:manage`, `analytics:read`         |  yes  |   yes   |          |
 
-Managers act only on people in departments they manage.
+Managers act only on people in departments they manage. Admins manage the platform and hold no access: they cannot request or renew access, create gateway keys or view stored secrets, and a key owned by an admin is refused by the gateway. Someone must hand back their access before being made an admin (`409` otherwise).
 
 ## Accounts
 
@@ -52,15 +53,15 @@ Managers act only on people in departments they manage.
 
 ## Resources and credentials
 
-| Method | Path                                                   | Permission                                                                                                                                              |
-| ------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/orgs/:orgId/resources`                               | `resources:read` (search, category, status). Includes your own access and open request per resource.                                                    |
-| POST   | `/orgs/:orgId/resources`                               | `resources:manage`                                                                                                                                      |
-| PATCH  | `/orgs/:orgId/resources/:resourceId`                   | `resources:manage` (policy, archive)                                                                                                                    |
-| GET    | `/orgs/:orgId/resources/:resourceId/credential`        | `resources:manage`. Masked version history only.                                                                                                        |
-| PUT    | `/orgs/:orgId/resources/:resourceId/credential`        | `resources:manage`. Saves a new encrypted version.                                                                                                      |
-| POST   | `/orgs/:orgId/resources/:resourceId/credential/verify` | `resources:manage`. Gateway and GitHub resources: asks the provider if the credential works.                                                            |
-| POST   | `/orgs/:orgId/resources/:resourceId/credential/reveal` | Vault resources only, for an admin or someone with active access. Audited. 10 per minute per person. Never available for gateway or GitHub credentials. |
+| Method | Path                                                   | Permission                                                                                                                                                   |
+| ------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/orgs/:orgId/resources`                               | `resources:read` (search, category, status). Includes your own access and open request per resource.                                                         |
+| POST   | `/orgs/:orgId/resources`                               | `resources:manage`                                                                                                                                           |
+| PATCH  | `/orgs/:orgId/resources/:resourceId`                   | `resources:manage` (policy, archive)                                                                                                                         |
+| GET    | `/orgs/:orgId/resources/:resourceId/credential`        | `resources:manage`. Masked version history only.                                                                                                             |
+| PUT    | `/orgs/:orgId/resources/:resourceId/credential`        | `resources:manage`. Saves a new encrypted version.                                                                                                           |
+| POST   | `/orgs/:orgId/resources/:resourceId/credential/verify` | `resources:manage`. Gateway and GitHub resources: asks the provider if the credential works.                                                                 |
+| POST   | `/orgs/:orgId/resources/:resourceId/credential/reveal` | Vault resources only, for someone with active access (never an admin). Audited. 10 per minute per person. Never available for gateway or GitHub credentials. |
 
 ## Requests and access
 
