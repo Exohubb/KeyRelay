@@ -349,16 +349,22 @@ npm run test:e2e       # Playwright journeys (needs MongoDB; run `npx playwright
 
 ## Documentation
 
-| Document                                                     | What it covers                                                                            |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| [Product scope](docs/product-scope.md)                       | Roles, delivery methods, verified provider capabilities, rules                            |
-| [Architecture](docs/architecture.md)                         | Design decisions, data model, lifecycle, worker                                           |
-| [API reference](docs/api-reference.md)                       | Every endpoint and the permission it needs                                                |
-| [Security](docs/security.md)                                 | Controls, evidence and what is not covered                                                |
-| [Testing](docs/testing.md)                                   | What is tested and how it was checked                                                     |
-| [Known limitations](docs/known-limitations.md)               | What it does not do                                                                       |
-| [Code0 development log](docs/code0-development-log.md)       | AI-assisted development. Entries are added only after the activity was actually performed |
-| [Implementation checklist](docs/implementation-checklist.md) | Progress by phase                                                                         |
+| Document                                                     | What it covers                                                 |
+| ------------------------------------------------------------ | -------------------------------------------------------------- |
+| [Product scope](docs/product-scope.md)                       | Roles, delivery methods, verified provider capabilities, rules |
+| [Architecture](docs/architecture.md)                         | Design decisions, data model, lifecycle, worker                |
+| [API reference](docs/api-reference.md)                       | Every endpoint and the permission it needs                     |
+| [Security](docs/security.md)                                 | Controls, evidence and what is not covered                     |
+| [Testing](docs/testing.md)                                   | What is tested and how it was checked                          |
+| [Known limitations](docs/known-limitations.md)               | What it does not do                                            |
+| [Code0 development log](docs/code0-development-log.md)       | The Code0 review, with what was right and wrong                |
+| [Implementation checklist](docs/implementation-checklist.md) | Progress by phase                                              |
+
+## AI-assisted development
+
+**Code0 (VS Code extension).** I used Code0 for one documented activity: an authorization review of the API. I asked it to list every route without a `requirePermission` call and explain what protects each one, then asked a follow-up for individual routes, because several files mix protected and unprotected routes. It found the relevant files quickly and gave a useful first map, but I compared every claim with the source and found **seven mistakes**. For example, it said the public `/health` route needs a tenant, that a manager can cancel another person's request (it is requester only), and it missed several routes. The review changed no code and confirmed that the access rules match [`docs/api-reference.md`](docs/api-reference.md). The full record, with the right and wrong claims side by side, is in [`docs/code0-development-log.md`](docs/code0-development-log.md). I started using Code0 late, so only this one activity is documented, and I chose not to pad the list with work that did not happen.
+
+**Other AI tools.** Most of the application, tests, documentation and deployment were built with a separate AI coding assistant, Kiro. I reviewed and tested that work, and I can explain the design.
 
 ## Known limits
 

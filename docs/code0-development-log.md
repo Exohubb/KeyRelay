@@ -1,162 +1,82 @@
 # Code0 development log
 
-Frigga Cloud asks for 3 to 5 real development activities done with the Code0 VS Code extension, with what it did, what was accepted or changed, and what was independently checked.
+This log records what was actually done with the Code0 VS Code extension, and nothing else.
 
-## Status: not yet filled in
+**Scope, stated plainly:** one activity was completed with Code0 (an authorization review of the API, two prompts in one session). The assessment asks for three to five. I started using Code0 late in the project and chose to document one real activity in full instead of writing up activities that did not happen.
 
-**This log has no completed entries.** The project was built with a different AI coding agent, which cannot operate the Code0 extension. Writing entries here would mean inventing Code0 usage, so none are written.
+**Other AI tools:** most of this project (the application, tests, documentation and deployment) was built with a separate AI coding assistant, Kiro. Code0 was not used for that work. Kiro also checked Code0's answers against the source code for this log.
 
-What exists below is a plan: five activities chosen because each one touches real code in this repository and has a concrete way to check the result. To complete this document, do each activity in VS Code with Code0, then fill in the "Record" sections with what actually happened. Leave out any activity you do not do. Three to five real entries are enough.
-
-How each entry should be filled in:
-
-- **Code0's contribution:** what you asked it, what it suggested. Paste prompts and short excerpts of its answer if you can.
-- **Accepted, changed, rejected:** be specific, and include rejected suggestions. A log where everything was accepted is less convincing than one that shows judgment.
-- **What I verified myself:** only things you personally ran or read.
-- **Outcome:** what changed in the repository (a commit hash is ideal), or "no change, because ...".
-
-Understanding is part of the assessment, so the "Questions to answer in your own words" under each activity are there to check that you can explain the code. Answer them without Code0 or any AI.
+Setup used: Code0 chat inside VS Code, agent "Code-Zero", provider OpenRouter with the free "Auto" model, in "asks first" mode (it asks before changing any file). It made no changes to the repository.
 
 ---
 
-## Activity 1: Review the grant lifecycle for race conditions
+## Activity 1: Review which API routes have no permission check
 
-**Objective:** have Code0 review how access requests are approved and grants are created, and look for concurrency bugs.
+**Objective:** find every route that does not call `requirePermission` and understand what protects it instead. This matters because the API's access rules are the most security-sensitive part of the project, and `docs/api-reference.md` claims a permission for every route.
 
-**Files:** `server/src/modules/requests/approvals.service.ts`, `server/src/modules/grants/grants.service.ts`, `server/src/modules/grants/accessGrant.model.ts`
+**Prompt 1:**
 
-**Why this one:** approval is a place where two reviewers acting at the same moment could create duplicate access. The code uses a conditional update to claim a request and a partial unique index to guarantee one live grant per person and resource.
+> List every route in server/src/modules/\*\*/\*.routes.ts that has no requirePermission call, and explain how access is controlled for each one.
 
-**Suggested prompt:** "Review `approveWithClaim` for race conditions. What happens if two reviewers approve at once, or if grant creation fails after the request was claimed?"
+Code0 searched the route files, read 18 files including `tenant.ts` and `requireAuth.ts` (23 tool calls, about 1 min 40 s, about 118k tokens) and answered **per file**: `health`, `gateway`, `auth`, `organizations` and `notifications`.
 
-**Ways to verify independently:**
+**Prompt 2 (follow-up, because several files mix protected and unprotected routes):**
 
-- Read `server/tests/accessRequests.test.ts`, the test "lets only one of several simultaneous approvals succeed and creates one grant".
-- Temporarily remove the status condition in `approveWithClaim` and run `npm test -w server -- accessRequests`. The test should fail. Restore the line afterwards.
+> You listed whole files, but several files mix protected and unprotected routes. List the individual routes that have no requirePermission, for example the /mine routes, GET /requests/:requestId and POST /keys/:keyId/revoke, and explain what restricts each one to the right person.
 
-**Questions to answer in your own words:**
+Code0 then read `virtualKeys.service.ts` and `requests.service.ts` and returned a list of 15 individual routes, each with a restriction and an explanation.
 
-1. Why is the request claimed _before_ the grant is created, and what undoes the claim if grant creation fails?
-2. What stops a retried approval from creating a second grant?
+### How Code0 helped
 
-### Record (fill in)
+It found the relevant files quickly and gave a first map of the routes that rely on something other than a named permission (rate limiting, a virtual key, session only, ownership). The follow-up showed that the way a question is framed matters: the first answer was correct at file level but not useful at route level.
 
-- Code0's contribution:
-- Accepted, changed, rejected:
-- What I verified myself:
-- Outcome:
+### Where Code0 was right
 
----
+- The five files from prompt 1 really are the only files with no `requirePermission` call.
+- `/gateway` is protected inside the handler by the virtual key (`authenticateVirtualKey`), not by a permission.
+- `POST /logout` and `GET /me` need a session. `POST /signup` and `POST /login` are public and rate limited.
+- `POST /orgs` needs a login only. `GET /orgs/:orgId` needs an active membership (`requireTenant`).
+- `GET /keys/mine` and `GET /requests/mine` return only the signed-in user's records.
+- `GET /requests/:requestId` is limited to the requester or a manager whose team includes the requester.
+- `POST /invitations/:token/accept` needs a login and the invitation must be valid.
 
-## Activity 2: Generate tests for the encryption helpers
+### Where Code0 was wrong or imprecise
 
-**Objective:** use Code0 to propose test cases for AES-256-GCM encryption, then compare them with the existing tests.
+| Code0 said                                                                     | What the code does                                                                                                         | Source                                         |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Prompt 2: `GET /health` "requires an active tenant"                            | Public. It is mounted directly at `/api/v1/health` with no authentication. Code0's own first answer had said it was public | `server/src/app.ts` line 61                    |
+| `POST /requests/:requestId/cancel` is allowed for "the requester or a manager" | Requester only. The update filters on `requesterId: actor.userId`                                                          | `cancelRequest` in `requests.service.ts`       |
+| `GET /invitations/:token` checks the user's "relationship" to the invitation   | No login at all. Anyone holding the secret token can preview it. The token is the protection                               | `invitations.routes.ts` lines 26 to 31         |
+| `POST /keys/:keyId/revoke` is for "the owner or a manager"                     | Also admins. The employee and manager checks are skipped for admins, so they can revoke any key in the workspace           | `revokeVirtualKey` in `virtualKeys.service.ts` |
+| Prompt 1: signup and login are "protected by authentication"                   | They are how a person authenticates. They are public and protected by a rate limiter                                       | `auth.routes.ts`                               |
+| Prompt 1: `notifications` is controlled "by tenant isolation"                  | Only half of it. Each query is also filtered by the signed-in user's id, so people see only their own                      | `notifications.routes.ts`                      |
+| `GET /requests/:requestId` allows the requester or a manager                   | Also admins, who can read any request in the workspace (minor omission)                                                    | `getRequestDetail` in `requests.service.ts`    |
 
-**Files:** `server/src/shared/crypto/encryption.ts`, `server/tests/encryption.test.ts`
+### What Code0 missed
 
-**Why this one:** encryption is easy to get subtly wrong (reused IVs, unauthenticated data, no context binding). It is a good place to see whether generated tests catch real mistakes.
+Routes with no named permission that it did not list:
 
-**Suggested prompt:** "Write Vitest tests for `createEncryptor`. Cover round trips, tampering, wrong key, and whether a value can be moved to another record."
+- `GET /grants/mine` and `GET /usage/mine`: both limited to the signed-in user's own records.
+- `GET /notifications`, `GET /notifications/unread-count` and `POST /notifications/read`: each uses the signed-in user's id.
+- `POST /requests/:requestId/reply`: only the requester can reply, and only while the request is waiting for more information (`replyToRequest`).
 
-**Ways to verify independently:**
+### How the answers were checked
 
-- Compare Code0's cases with `server/tests/encryption.test.ts`. Note any case it found that the existing tests miss, and any it got wrong.
-- Mutation check: in `encryption.ts`, delete the line `decipher.setAAD(Buffer.from(aad));` and run the tests. Several should fail. Restore it.
+Each claim in the tables above was compared with the source files named in the Source column, plus `docs/api-reference.md`. The comparison was done by reading the code with the help of Kiro. I did not run any code for this activity, since it was a read-only review.
 
-**Questions to answer in your own words:**
+### Outcome
 
-1. What does the additional authenticated data (AAD) protect against?
-2. Why is a fresh random IV needed for every encryption?
-
-### Record (fill in)
-
-- Code0's contribution:
-- Accepted, changed, rejected:
-- What I verified myself:
-- Outcome:
-
----
-
-## Activity 3: Debug a real failure
-
-**Objective:** give Code0 a real failing test and see whether it finds the cause.
-
-**Suggested setup:** introduce a small bug on purpose, for example in `server/src/modules/grants/grantLifecycle.ts` change `return grant.mechanism === 'direct' ? 'revocation_pending' : 'expired';` to `return 'expired';`. Then run `npm test -w server -- directAccess` and give Code0 the failing output.
-
-**Why this one:** this bug is a real rule of the product (a GitHub grant must not be reported as expired until GitHub confirms the person is removed), so the fix requires understanding why.
-
-**Ways to verify independently:** the failing tests should pass after the fix, and you should be able to say why the original code was right.
-
-**Questions to answer in your own words:**
-
-1. Why can a GitHub grant not be called "expired" as soon as its time passes?
-2. What does the worker do after the deadline?
-
-### Record (fill in)
-
-- Code0's contribution:
-- Accepted, changed, rejected:
-- What I verified myself:
-- Outcome:
+No code change. The review confirmed that the access rules in the code match `docs/api-reference.md`: every route without a named permission is protected by something else (a session, an active membership, ownership, the secret token, a virtual key or a rate limit). It also produced seven corrections to Code0's answers, listed above.
 
 ---
 
-## Activity 4: Refactor the gateway request handler
+## What I learned
 
-**Objective:** ask Code0 to suggest how to make `handleGatewayRequest` easier to read, then decide which suggestions are worth taking.
+- Code0 is useful for finding where to look. It located the route files and the service functions quickly, which would take longer by hand.
+- Its explanations sounded confident even when wrong. Several errors were small but real, for example claiming a public route needs a tenant, or that a manager can cancel someone else's request. For an authorization review, those are exactly the details that matter.
+- Its second, more detailed answer was not more accurate than the first in every place, and it contradicted the first about `/health`. A longer answer is not a verified one.
+- Every claim from an AI tool about access control needs to be checked against the code, and the tests are the best evidence (`server/tests/tenancy.test.ts` and `security.test.ts` cover these rules).
 
-**Files:** `server/src/modules/gateway/gateway.service.ts`
+## Not done
 
-**Why this one:** it is the longest function in the project and mixes authorization, limits, forwarding and error mapping. The order of checks matters for security, so a refactor is a good test of judgment.
-
-**Ways to verify independently:**
-
-- Run `npm test -w server -- gateway` before and after. All 35 gateway tests must still pass.
-- Check that the order is still: key and access, route allowlist, rate limits, model restriction, then the upstream call.
-
-**Questions to answer in your own words:**
-
-1. Why are rate limits checked before the model restriction?
-2. Why does the gateway replace the provider's own error text when the company credential is rejected?
-
-### Record (fill in)
-
-- Code0's contribution:
-- Accepted, changed, rejected:
-- What I verified myself:
-- Outcome:
-
----
-
-## Activity 5: Review the API for authorization gaps
-
-**Objective:** have Code0 audit the route files for missing permission checks.
-
-**Files:** `server/src/modules/**/*.routes.ts`, `docs/api-reference.md`
-
-**Why this one:** an authorization review is a natural task for an AI assistant, and `docs/api-reference.md` lists the permission every route is meant to have, so claims can be checked.
-
-**Suggested prompt:** "List every route that has no `requirePermission` call and explain how access is controlled for each."
-
-**Ways to verify independently:**
-
-- For each route Code0 flags, find the check in the service layer (for example reviewer scope in `requests.service.ts`) or the test that proves it.
-- Compare with `server/tests/tenancy.test.ts` and `server/tests/security.test.ts`.
-
-**Questions to answer in your own words:**
-
-1. Which routes have no named permission, and what protects each one instead?
-2. Why does a non-member get a 404 and not a 403?
-
-### Record (fill in)
-
-- Code0's contribution:
-- Accepted, changed, rejected:
-- What I verified myself:
-- Outcome:
-
----
-
-## Summary for the README (fill in after doing the activities)
-
-Replace this paragraph with two or three sentences on how Code0 helped, where it was wrong or unhelpful, and what you learned about reviewing AI-generated code.
+Four other activities were considered (reviewing the approval race condition, tests for the encryption helpers, debugging a deliberately broken lifecycle rule, and refactoring the gateway handler). They were **not** done with Code0, so they are not recorded here.
