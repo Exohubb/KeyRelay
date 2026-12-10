@@ -18,13 +18,15 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web && tsc -p e2e/tsconfig.json",
     "test": "npm run test -w server && npm run test -w web",
     "build": "npm run build -w server && npm run build -w web",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test"
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "axe-core": "^4.14.1",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
