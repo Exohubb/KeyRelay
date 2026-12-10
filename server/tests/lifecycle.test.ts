@@ -178,6 +178,29 @@ describe('offboarding', () => {
     ).toBe('active');
   });
 
+  it('lets an offboarded person be invited back, with the new role, without their old access returning', async () => {
+    const ctx = await setupGateway();
+    await ctx.admin.post(`${ctx.base}/members/${ctx.employee.userId}/offboard`);
+
+    const invite = await ctx.admin.post(`${ctx.base}/invitations`, {
+      email: 'eli@acme.test',
+      role: 'manager',
+    });
+    expect(invite.status).toBe(201);
+    const token = (invite.body.data.inviteUrl as string).split('/invite/')[1];
+    expect((await ctx.employee.post(`/invitations/${token}/accept`)).status).toBe(200);
+
+    expect((await ctx.employee.get('/auth/me')).body.data.workspaces[0]).toMatchObject({
+      role: 'manager',
+    });
+    expect((await MembershipModel.findOne({ userId: ctx.employee.userId }).lean())?.status).toBe(
+      'active',
+    );
+    // Coming back does not resurrect the access that was revoked, and the old key stays dead.
+    expect((await AccessGrantModel.findById(ctx.grant.id).lean())?.status).toBe('revoked');
+    expect((await ctx.call()).status).toBe(403);
+  });
+
   it('does not let an admin offboard themselves even when another admin exists', async () => {
     const ctx = await setupGateway();
     await ctx.admin.patch(`${ctx.base}/members/${ctx.manager.userId}`, { role: 'admin' });
