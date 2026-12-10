@@ -1,198 +1,350 @@
+<div align="center">
+
+<img src="web/public/favicon.svg" alt="KeyRelay logo" width="72" height="72" />
+
 # KeyRelay
 
 **Grant access, not secrets.**
 
-KeyRelay is a multi-tenant access and credential management platform for startups and engineering teams. Employees request access to company resources. Managers approve it with a duration and limits. KeyRelay delivers it without passing raw credentials around in chat or email, ends it on schedule, and keeps an audit trail of everything.
+Time-limited, approved and audited access to company keys and repositories, without ever pasting a secret into chat.
 
-Built as the technical assessment for the Software Developer Intern role at Frigga Cloud Labs. The stack is MongoDB, Express, React and Node.js, in TypeScript.
+[![CI](https://github.com/Exohubb/KeyRelay/actions/workflows/ci.yml/badge.svg)](https://github.com/Exohubb/KeyRelay/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
+![Node.js](https://img.shields.io/badge/Node.js_22-339933?logo=nodedotjs&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
 
-![Overview dashboard](docs/screenshots/02-overview-admin.png)
+[How it works](#how-it-works) · [Roles](#roles-and-permissions) · [Screenshots](#product-tour) · [Architecture](#architecture) · [Quick start](#quick-start) · [Docs](#documentation)
 
-The public home page (`/`) explains how roles, permissions, delivery and the access lifecycle work, with small animated examples. It is built with React and CSS only, respects reduced-motion settings, and its permission table is tested against the server's real permission table.
+<br />
 
-![Landing page](docs/screenshots/14-landing-page.png)
+<img src="docs/screenshots/14-landing-page.png" alt="KeyRelay home page" width="860" />
 
-## The problem
+</div>
 
-Teams share API keys and repository access through chat and email. There is no approval record, no expiry, no per-person usage, and offboarding depends on someone remembering what a person had.
+<br />
 
-## How access is delivered
+KeyRelay is a multi-tenant access and credential management platform for engineering teams. People ask for access, a manager decides, and KeyRelay delivers exactly that access for exactly that long, then takes it away and keeps a record. Built as the technical assessment for the Software Developer Intern role at Frigga Cloud Labs (MERN stack, TypeScript).
 
-KeyRelay does not pretend every tool can be managed the same way. Each resource uses the mechanism its provider genuinely supports:
+| Without KeyRelay                                         | With KeyRelay                                                            |
+| -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Keys and repo access are passed around in chat and email | The real key never leaves the server. People get their own revocable key |
+| No record of who approved what                           | Every request, decision and use is in an append-only audit log           |
+| Access lasts until someone remembers to remove it        | Every grant has an end date, enforced on each request                    |
+| Leaving the company means hunting for what a person had  | One click offboards a person and ends everything they held               |
 
-| Mechanism                                          | What the employee gets                                                                                                                                             | When it ends                                                                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| **API gateway** (Gemini, OpenAI, Groq, OpenRouter) | Their own virtual key (`kr_live_...`). The company's real key never leaves the server. Requests are limited, metered per person and restricted to approved models. | The key stops working on the next request.                                                                         |
-| **GitHub repository**                              | A collaborator invitation to their GitHub account.                                                                                                                 | KeyRelay removes them and only reports it done once GitHub confirms.                                               |
-| **Credential vault**                               | Audited, time-limited viewing of a stored secret (for tools with no API for granting access).                                                                      | Viewing stops. A secret already copied stays valid until it is rotated at the provider, and the interface says so. |
+## How it works
 
-## What you can do
+```mermaid
+sequenceDiagram
+    autonumber
+    actor E as Employee
+    actor M as Manager
+    participant K as KeyRelay
+    participant P as Provider (Gemini or GitHub)
 
-**Admin:** runs the platform and never uses access (no requests, keys or viewing stored secrets). Create a workspace, invite people, set up departments and managers, add resources with an access policy (levels, maximum duration, approval, department limits), store credentials, review active access and usage, revoke instantly, offboard people, search the audit log.
+    E->>K: Request access (resource, level, duration, reason)
+    K->>M: Notify the department manager
+    M->>K: Approve, optionally with less time, a lower level or a lower daily limit
+    K-->>E: Access granted
+    alt API gateway
+        E->>K: Call the gateway with their own kr_live_ key
+        K->>P: Forward using the company key (never shown to anyone)
+    else GitHub repository
+        K->>P: Invite the person as a collaborator
+        P-->>K: Person accepts, so access becomes active
+    end
+    Note over K,P: Time runs out, or an admin or manager revokes
+    K->>K: Gateway key stops on the very next request
+    K->>P: GitHub removal is confirmed before it is reported as done
+```
 
-**Manager:** review requests from the departments you manage. Approve (optionally with a shorter duration, lower level or lower daily limit), reject with a reason, or ask a question. Revoke access for your team. See your team's usage.
+### Three ways to deliver access
 
-**Employee:** join by invitation, browse the catalog, request access with a reason and duration, answer reviewer questions, use approved access, renew it, and see your own usage.
+KeyRelay uses what each tool genuinely supports instead of pretending they are all the same.
 
-## Features
+|                     | API gateway                                                                                                                                 | GitHub repository                                                      | Credential vault                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **For**             | Gemini, OpenAI, Groq, OpenRouter                                                                                                            | One repository per resource                                            | Tools with no way to grant access                                                                     |
+| **The person gets** | Their own `kr_live_…` key for any OpenAI-compatible client, with per-minute and daily limits, optional model allowlist and per-person usage | A collaborator invitation to their own GitHub account (read or write)  | Time-limited viewing of a stored secret, hidden again after 30 seconds, every view logged             |
+| **How it ends**     | The key stops on the next request                                                                                                           | KeyRelay removes them and says "removing access" until GitHub confirms | Viewing stops. A secret already copied stays valid until rotated at the provider, and the app says so |
 
-- Sign-up and sign-in with server-side sessions, CSRF protection and rate limiting
-- Multi-tenant workspaces with strict data isolation and role-based plus resource-level authorization
-- Invitations, departments, role management and employee offboarding
-- Resource catalog with per-resource policies and optional department restriction
-- Request, approval, question and renewal workflow, with no self-approval
-- Encrypted credential vault (AES-256-GCM) with versions, masked previews and audited reveal
-- Virtual API keys and an OpenAI-compatible gateway with per-person limits, model allowlist, streaming and usage records
-- GitHub integration with confirmed provisioning and revocation, retries and clear failure states
-- Background worker for expiry, warnings and provider synchronization
-- In-app notifications, searchable append-only audit log, and workspace analytics from real data
-- Light and dark themes, responsive layouts, keyboard and screen-reader support
+## Roles and permissions
 
-## Screenshots
+Roles belong to a person inside a workspace, so one person can be an admin in one and an employee in another. Every route asks for a named permission, and the table below is checked by a test against the server's real permission table.
 
-All screenshots show seeded demo data (the "Northwind Labs" workspace). Nothing in the app is hardcoded.
+| Capability                                   |    Admin    |      Manager       | Employee |
+| -------------------------------------------- | :---------: | :----------------: | :------: |
+| Browse the resource catalog                  |     ✅      |         ✅         |    ✅    |
+| Request, renew and use access                |      —      |         ✅         |    ✅    |
+| Approve, ask about or reject requests        |   ✅ all    | ✅ own departments |    —     |
+| See and revoke active access                 |   ✅ all    |    ✅ own team     |    —     |
+| See usage and analytics                      | ✅ everyone |    ✅ own team     | own only |
+| Invite people, change roles, offboard        |     ✅      |         —          |    —     |
+| Create departments, assign managers          |     ✅      |         —          |    —     |
+| Add resources, set policy, store credentials |     ✅      |         —          |    —     |
+| Search the audit log                         |     ✅      |         —          |    —     |
+| View a stored secret they were granted       |      —      |         ✅         |    ✅    |
 
-|                                                                          |                                                          |
-| ------------------------------------------------------------------------ | -------------------------------------------------------- |
-| ![Resources](docs/screenshots/03-resources-admin.png)                    | ![Approvals](docs/screenshots/05-approvals-manager.png)  |
-| Resource catalog                                                         | Manager's review queue                                   |
-| ![Review](docs/screenshots/06-review-request.png)                        | ![My access](docs/screenshots/07-my-access-employee.png) |
-| Reviewing a request                                                      | An employee's access and API key                         |
-| ![GitHub waiting](docs/screenshots/08-github-waiting-for-acceptance.png) | ![Usage](docs/screenshots/09-usage.png)                  |
-| GitHub access waits for acceptance                                       | Per-person gateway usage                                 |
-| ![Audit](docs/screenshots/11-audit-log.png)                              | ![Dark](docs/screenshots/12-overview-dark.png)           |
-| Audit log                                                                | Dark theme                                               |
+> **Admins manage the platform and never use access.** They cannot request or renew access, hold a gateway key or view a stored secret, so the people who store the company's credentials cannot use them. The gateway also refuses any key owned by an admin, and a person who still holds access cannot be promoted to admin.
 
-More in [`docs/screenshots`](docs/screenshots), including the sign-in page and a mobile view.
+Other rules that apply to everyone: nobody approves their own request, managers only see the departments they manage, and another workspace's data answers `404`, not `403`, so ids cannot be probed.
 
-## Technology
+### Access lifecycle
 
-| Area     | Choice                                                                                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, React Hook Form, Zod, Radix UI, Recharts (usage page only, loaded on demand) |
-| Backend  | Node.js 22, Express 5, TypeScript, Mongoose, Zod, Pino, argon2                                                                                         |
-| Data     | MongoDB, Redis (rate limits)                                                                                                                           |
-| Tests    | Vitest, Supertest, React Testing Library, Playwright, axe-core                                                                                         |
-| Delivery | GitHub Actions, Docker (API, worker, web with nginx)                                                                                                   |
+```mermaid
+stateDiagram-v2
+    [*] --> approved
+    approved --> active: Gateway or vault, immediately
+    approved --> provisioning: GitHub, invitation sent
+    provisioning --> active: Person accepts the invitation
+    provisioning --> failed: Gives up after 6 attempts
+    active --> expired: Time runs out
+    active --> revoked: Admin or manager revokes
+    active --> revocation_pending: GitHub, removal started
+    revocation_pending --> revoked: GitHub confirms removal
+    revocation_pending --> expired: GitHub confirms removal after time ran out
+    expired --> [*]
+    revoked --> [*]
+    failed --> [*]
+```
 
-Not used, on purpose: BullMQ and Socket.IO. See [`docs/architecture.md`](docs/architecture.md) for why.
+GitHub access only counts as active after the person accepts, and only counts as removed after GitHub confirms it. Until then the grant says exactly what is happening.
+
+### What the gateway checks on every request
+
+Nothing is left to a background job, so revocation and expiry take effect on the next call.
+
+```mermaid
+flowchart LR
+    S(["kr_live_ key"]) --> C1["1. Key<br/>known, not revoked<br/><i>else 401 or 403</i>"]
+    C1 --> C2["2. Owner<br/>active member, not an admin<br/><i>else 403</i>"]
+    C2 --> C3["3. Access<br/>grant active, not expired,<br/>resource active<br/><i>else 403</i>"]
+    C3 --> C4["4. Route<br/>on the allowlist<br/><i>else 404</i>"]
+    C4 --> C5["5. Limits<br/>per minute and per day<br/><i>else 429, or 503<br/>if the limiter is down</i>"]
+    C5 --> C6["6. Model<br/>allowed for this resource<br/><i>else 403</i>"]
+    C6 --> F(["Decrypt the company key<br/>for this one call, forward,<br/>record usage metadata only"])
+```
+
+## Product tour
+
+The screenshots show a seeded demo workspace ("Northwind Labs") built through the real API. The AI answers in the demo come from a stand-in provider.
+
+### Admin: set up the workspace and oversee it
+
+|                                                                          |                                                                                                                 |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| ![Overview](docs/screenshots/02-overview-admin.png)                      | ![Resources](docs/screenshots/03-resources-admin.png)                                                           |
+| **Overview.** What needs attention, workspace numbers and setup progress | **Resources.** Catalog with delivery method and policy. Admins store credentials but never request or view them |
+
+### Manager: decide for the team
+
+|                                                           |                                                                        |
+| --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| ![Approvals](docs/screenshots/05-approvals-manager.png)   | ![Review](docs/screenshots/06-review-request.png)                      |
+| **Approvals.** Only requests from departments they manage | **Review.** Approve with less, ask a question, or reject with a reason |
+
+### Employee: ask, then get on with work
+
+|                                                                                      |                                                                            |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| ![My access](docs/screenshots/07-my-access-employee.png)                             | ![API key](docs/screenshots/16-api-key-dialog.png)                         |
+| **My access.** Live access, a GitHub invitation waiting to be accepted, and requests | **Their own key.** Shown once, with copy buttons and ready-to-run commands |
+
+<details>
+<summary><b>More screens</b> (active access, audit log, people, usage, resource form, dark theme, mobile)</summary>
+
+<br />
+
+|                                                              |                                                      |
+| ------------------------------------------------------------ | ---------------------------------------------------- |
+| ![Active access](docs/screenshots/10-active-access.png)      | ![Audit log](docs/screenshots/11-audit-log.png)      |
+| Active access, with instant revoke                           | Append-only audit log, searchable                    |
+| ![People](docs/screenshots/15-people.png)                    | ![Usage](docs/screenshots/09-usage.png)              |
+| People, roles and departments                                | Gateway usage per person                             |
+| ![Add resource](docs/screenshots/04-add-resource-github.png) | ![Dark theme](docs/screenshots/12-overview-dark.png) |
+| Connecting a GitHub repository                               | Dark theme                                           |
+
+<img src="docs/screenshots/13-mobile-my-access.png" alt="Mobile view" width="260" />
+
+</details>
 
 ## Architecture
 
-```
- Browser (React) -- session cookie --> Express API --> MongoDB
-                                          |   \-----> Redis (rate limits)
- Your tools -- virtual key --> /gateway --+   \-----> Gemini and other providers
-                                          |
- Worker (every 15 s) ---------------------+---------> GitHub
+A modular monolith: one API with feature modules, one web app with feature folders, and one worker process that shares the API code.
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React app"] -- "session cookie + CSRF" --> API
+    T["Your tools and SDKs"] -- "kr_live_ key to /gateway" --> API
+
+    subgraph KeyRelay
+        API["Express API<br/>feature modules"]
+        W["Worker<br/>every 15 s"]
+    end
+
+    API --- DB[("MongoDB")]
+    W --- DB
+    API -- "rate limits" --> R[("Redis")]
+    API -- "company key, one call at a time" --> AI["Gemini and other<br/>OpenAI-compatible providers"]
+    W -- "invite, check, remove" --> GH["GitHub"]
 ```
 
-A modular monolith: one API with feature modules (routes, controllers, services, models, validation schemas), one web app with feature folders, and one worker process that shares the API code. Details, the data model, the access lifecycle and design decisions are in [`docs/architecture.md`](docs/architecture.md).
+The worker finds due work with plain MongoDB queries and claims each step with a short lease, so two workers never handle the same grant and a crashed worker's lease simply expires. A queue (BullMQ) and WebSockets (Socket.IO) were considered and left out on purpose. The reasons are in [`docs/architecture.md`](docs/architecture.md).
 
+<details>
+<summary><b>Data model</b></summary>
+
+```mermaid
+erDiagram
+    ORGANIZATION ||--o{ MEMBERSHIP : has
+    USER ||--o{ MEMBERSHIP : "belongs through"
+    ORGANIZATION ||--o{ DEPARTMENT : has
+    DEPARTMENT ||--o{ MEMBERSHIP : groups
+    ORGANIZATION ||--o{ RESOURCE : offers
+    RESOURCE ||--o{ CREDENTIAL : "has encrypted versions"
+    USER ||--o{ ACCESS_REQUEST : makes
+    RESOURCE ||--o{ ACCESS_REQUEST : "is asked for"
+    USER ||--o{ ACCESS_GRANT : holds
+    RESOURCE ||--o{ ACCESS_GRANT : grants
+    ACCESS_GRANT ||--o{ VIRTUAL_KEY : issues
+    VIRTUAL_KEY ||--o{ USAGE_RECORD : "is metered by"
+    ORGANIZATION ||--o{ AUDIT_LOG : records
 ```
-server/src/modules/   auth, organizations, members, departments, invitations, resources,
-                      requests, grants, vault, gateway, usage, notifications, audit, analytics
-server/src/providers/ Gemini and OpenAI-compatible description, GitHub client
+
+Every document carries its organization id, and every query is scoped by it.
+
+</details>
+
+```text
+server/src/modules/   auth, organizations, members, departments, invitations, resources, requests,
+                      grants, vault, gateway, usage, notifications, audit, analytics
+server/src/providers/ Gemini and OpenAI-compatible descriptions, GitHub client
 server/src/worker/    Background worker
-web/src/features/     One folder per screen area
+web/src/features/     One folder per screen area, plus the public landing page
 e2e/                  Playwright journeys
-docs/                 Architecture, API reference, security, testing, limitations
 ```
 
-## Run it
+| Area     | Choice                                                                                                                                                      |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, React Hook Form, Zod, Radix UI. Recharts only on the Usage page, loaded on demand |
+| Backend  | Node.js 22, Express 5, TypeScript, Mongoose, Zod, Pino, argon2                                                                                              |
+| Data     | MongoDB, Redis (rate limits)                                                                                                                                |
+| Quality  | Vitest, Supertest, React Testing Library, Playwright, axe-core, GitHub Actions                                                                              |
+| Delivery | Docker images for the API, worker and web (nginx), plus a compose profile                                                                                   |
 
-### Prerequisites
+## Security at a glance
 
-Node.js 22 or newer, and Docker or Podman for MongoDB and Redis.
+| Control               | How it works                                                                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Credentials at rest   | AES-256-GCM, each value with its own IV and bound to its organization, resource and version, so a copied ciphertext will not decrypt elsewhere |
+| Company provider key  | Decrypted only inside the gateway for one upstream call. Never returned by any endpoint, and scrubbed from provider responses                  |
+| Virtual keys          | Shown once, stored only as SHA-256 hashes                                                                                                      |
+| Sessions              | Server-side sessions in an HttpOnly cookie with CSRF tokens. Passwords hashed with argon2. Sign-in is rate limited                             |
+| Tenant isolation      | Every query is scoped by organization. Out-of-scope ids answer `404`                                                                           |
+| Expiry and revocation | Checked on every request, not left to a job                                                                                                    |
+| Abuse limits          | Per-minute and daily limits per person. If the limiter is down, the gateway stops instead of running unlimited                                 |
+| Audit                 | Append-only log of sensitive actions, including actions the system takes by itself                                                             |
 
-### Development
+The important protections were checked by removing each one and confirming a test fails. Details, evidence and gaps are in [`docs/security.md`](docs/security.md).
+
+## Quality
+
+```mermaid
+pie showData title Automated checks (281, all run in CI)
+    "Server unit and integration" : 227
+    "Web component and unit" : 50
+    "End-to-end, real browser" : 4
+```
+
+The end-to-end journeys drive the real UI with an admin, a manager and an employee. Pages were also scanned with axe (both themes, desktop and 390 px) and checked for horizontal overflow.
+
+| Integration                                                | Status                                                                                                                |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Gemini through the gateway (chat, streaming, rejected key) | Verified live                                                                                                         |
+| Redis rate limiting                                        | Verified live                                                                                                         |
+| GitHub invitations and removal                             | Tested against a faithful fake that follows GitHub's documented behavior. **Not yet run against the real GitHub API** |
+| OpenAI, Groq, OpenRouter                                   | Share the Gemini code path. Not tested live                                                                           |
+
+## Quick start
+
+**Needs** Node.js 22+, and Docker or Podman for MongoDB and Redis.
 
 ```bash
 git clone https://github.com/Exohubb/KeyRelay.git
 cd KeyRelay
 npm install
-
-docker compose up -d                    # MongoDB and Redis (podman compose works too)
-
-cp .env.example server/.env
-# Put a real key in ENCRYPTION_KEY:  openssl rand -base64 32
-
-npm run dev:server                      # API on http://localhost:4000
-npm run dev:worker                      # background worker (second terminal)
-npm run dev:web                         # web app on http://localhost:5173 (third terminal)
+docker compose up -d                 # MongoDB and Redis (podman compose works too)
+cp .env.example server/.env          # then set ENCRYPTION_KEY: openssl rand -base64 32
+npm run dev:server                   # API on http://localhost:4000
+npm run dev:worker                   # background worker (second terminal)
+npm run dev:web                      # web app on http://localhost:5173 (third terminal)
 ```
 
-Open http://localhost:5173, create an account and a workspace. There are no built-in demo accounts: the first person to sign up creates a workspace and becomes its admin, then invites others. Invitation links are shown to the admin once, because email delivery is not implemented. Copy the link and open it in a private window to join as a second person. Admins cannot request access, so use a manager or employee account to try the request flow.
+Open <http://localhost:5173>, create an account and a workspace. The first person to sign up becomes the admin and invites the others. There are no built-in demo accounts and no email delivery, so copy the invitation link (shown once) into a private window to join as a second person. Admins cannot request access, so use a manager or employee account to try the request flow.
 
-### Full stack in containers
+<details>
+<summary><b>Run everything in containers</b></summary>
 
 ```bash
 ENCRYPTION_KEY=$(openssl rand -base64 32) docker compose --profile full up -d --build
 # open http://localhost:8080
 ```
 
-This builds the production images and starts MongoDB, Redis, the API, the worker and the web app behind nginx. The encryption key is required and is never stored in the compose file.
+Builds the production images and starts MongoDB, Redis, the API, the worker and the web app behind nginx. The encryption key is required and is never stored in the compose file.
 
-### Environment variables
+</details>
+
+<details>
+<summary><b>Environment variables</b></summary>
 
 | Variable                                             | Purpose                                                                                                                           |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `MONGODB_URI`                                        | MongoDB connection string                                                                                                         |
-| `REDIS_URL`                                          | Redis for shared rate limits. If unset, limits are kept in memory (one process only)                                              |
-| `ENCRYPTION_KEY`                                     | 32 random bytes, base64. Encrypts stored credentials. Keep it outside the database. Losing it makes stored credentials unreadable |
-| `WEB_ORIGIN`                                         | Address of the web app (used for CORS)                                                                                            |
+| `REDIS_URL`                                          | Redis for shared rate limits. If unset, limits live in memory (one process only)                                                  |
+| `ENCRYPTION_KEY`                                     | 32 random bytes, base64. Encrypts stored credentials. Keep it outside the database: losing it makes stored credentials unreadable |
+| `WEB_ORIGIN`                                         | Address of the web app (CORS)                                                                                                     |
 | `PUBLIC_API_URL`                                     | Public address of the API, shown to employees as the gateway address                                                              |
 | `PORT`, `LOG_LEVEL`, `SESSION_TTL_HOURS`, `NODE_ENV` | Optional                                                                                                                          |
 
 Provider keys (Gemini, GitHub tokens) are not environment variables. An admin stores them in the app, where they are encrypted.
 
-### Using the gateway
+</details>
 
-After a request is approved, the employee creates a key under **My access**, then points any OpenAI-compatible client at the gateway:
+### Try the gateway
+
+After a request is approved, the employee creates a key under **My access**. First list the models the company key can use, then send a message:
 
 ```bash
+curl http://localhost:4000/gateway/v1/models \
+  -H "Authorization: Bearer kr_live_..."
+
 curl http://localhost:4000/gateway/v1/chat/completions \
   -H "Authorization: Bearer kr_live_..." \
   -H "Content-Type: application/json" \
-  -d '{"model": "gemini-flash-latest", "messages": [{"role": "user", "content": "Hello"}]}'
+  -d '{"model": "MODEL_NAME", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
-## Tests and checks
+### Checks
 
 ```bash
 npm run check          # lint, format, types, unit and integration tests
 npm run test:e2e       # Playwright journeys (needs MongoDB; run `npx playwright install chromium` once)
 ```
 
-221 server tests and 28 web tests, plus 2 end-to-end journeys, all running in CI. The tests that matter most for security were checked by removing each protection and confirming a test fails. Full details, including what was verified against real services and what was not, are in [`docs/testing.md`](docs/testing.md).
-
-## Security
-
-Credentials are encrypted at rest and bound to their record. The company's provider key is never returned to anyone. Virtual keys are stored only as hashes. Expiry and revocation are checked on every request, not left to a background job. Organizations cannot see each other's data. Every sensitive action is written to an append-only audit log. See [`docs/security.md`](docs/security.md) for the controls, the evidence, and what is not covered.
-
-## Honest limits
-
-What was and was not tested against the real services:
-
-- **Gemini and Redis:** tested live (credential check, chat, streaming, rate limiting, revocation).
-- **GitHub:** tested against a faithful fake only. The adapter follows GitHub's documented endpoints, but it has not been run against the real GitHub API.
-- **OpenAI, Groq, OpenRouter:** share the Gemini code path and are documented as OpenAI-compatible, but were not tested live.
-
-Other known limits: no email delivery (invitation links are shared by hand), no password reset or email verification, in-app notifications only, one master encryption key with no rotation tool yet, and no load testing. The full list is in [`docs/known-limitations.md`](docs/known-limitations.md).
-
 ## Documentation
 
-| Document                                                     | Contents                                                 |
-| ------------------------------------------------------------ | -------------------------------------------------------- |
-| [Product scope](docs/product-scope.md)                       | Roles, mechanisms, verified provider capabilities, rules |
-| [Architecture](docs/architecture.md)                         | Design, data model, lifecycle, worker                    |
-| [API reference](docs/api-reference.md)                       | Every endpoint and its permission                        |
-| [Security](docs/security.md)                                 | Controls and their evidence                              |
-| [Testing](docs/testing.md)                                   | What is tested, and how it was checked                   |
-| [Known limitations](docs/known-limitations.md)               | What it does not do                                      |
-| [Code0 development log](docs/code0-development-log.md)       | AI-assisted development activities                       |
-| [Implementation checklist](docs/implementation-checklist.md) | Progress by phase                                        |
+| Document                                                     | What it covers                                                                            |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| [Product scope](docs/product-scope.md)                       | Roles, delivery methods, verified provider capabilities, rules                            |
+| [Architecture](docs/architecture.md)                         | Design decisions, data model, lifecycle, worker                                           |
+| [API reference](docs/api-reference.md)                       | Every endpoint and the permission it needs                                                |
+| [Security](docs/security.md)                                 | Controls, evidence and what is not covered                                                |
+| [Testing](docs/testing.md)                                   | What is tested and how it was checked                                                     |
+| [Known limitations](docs/known-limitations.md)               | What it does not do                                                                       |
+| [Code0 development log](docs/code0-development-log.md)       | AI-assisted development. Entries are added only after the activity was actually performed |
+| [Implementation checklist](docs/implementation-checklist.md) | Progress by phase                                                                         |
 
-## AI development with Code0
+## Known limits
 
-See [`docs/code0-development-log.md`](docs/code0-development-log.md). Code0 activities are recorded there only after they were actually performed, with what was accepted, changed or rejected, and what was independently verified.
+No email delivery (invitation links are shared by hand), no password reset or email verification, in-app notifications only, one master encryption key with no rotation tool yet, GitHub unverified against the real API, and no load testing. The full list is in [`docs/known-limitations.md`](docs/known-limitations.md).
