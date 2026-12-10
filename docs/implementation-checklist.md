@@ -65,7 +65,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done and verified, `[!]` blocked
 - [ ] Code0 development log: **plan written, activities not yet performed or recorded** (cannot be done by the coding agent)
 - [x] Screenshots (14, from seeded demo data)
 - [x] Docker images and a full-stack compose profile (built and smoke tested locally)
-- [ ] Public deployment (not done)
+- [x] Public deployment: one EC2 instance, Docker Compose behind Caddy with automatic HTTPS (see the README). No automated backups, and the address is not a fixed Elastic IP
 
 ## Landing page
 

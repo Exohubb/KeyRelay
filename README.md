@@ -311,6 +311,21 @@ Provider keys (Gemini, GitHub tokens) are not environment variables. An admin st
 
 </details>
 
+<details>
+<summary><b>Deploy to a server with HTTPS</b></summary>
+
+On any Linux host with Docker, with ports 80 and 443 open and a name pointing at it (a free `<ip-with-dashes>.sslip.io` name works too). HTTPS is required: in production the session cookie is `Secure`, so sign-in does not work over plain HTTP.
+
+```bash
+git clone https://github.com/Exohubb/KeyRelay.git && cd KeyRelay
+printf "DOMAIN=keyrelay.example.com\nENCRYPTION_KEY=%s\n" "$(openssl rand -base64 32)" > .env && chmod 600 .env
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d --build
+```
+
+[Caddy](deploy/Caddyfile) gets and renews the certificate itself and is the only proxy in front of the API, which the rate limits depend on. MongoDB and Redis are not exposed. Back up the `mongo-data` volume and keep `ENCRYPTION_KEY` somewhere safe: without it, stored credentials cannot be decrypted.
+
+</details>
+
 ### Try the gateway
 
 After a request is approved, the employee creates a key under **My access**. First list the models the company key can use, then send a message:
