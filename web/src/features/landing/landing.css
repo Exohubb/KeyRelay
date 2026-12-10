@@ -1,0 +1,221 @@
+/*
+ * Landing page motion and a few details Tailwind utilities do not cover.
+ * Every animation here either explains something about the product or reveals content as it
+ * scrolls into view. Users who prefer reduced motion get the final, static state of everything.
+ */
+html:has(.kr-landing) {
+  scroll-behavior: smooth;
+}
+.kr-landing section[id] {
+  scroll-margin-top: 4.5rem;
+}
+
+/* ---- reveal on scroll ---- */
+.kr-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--delay, 0ms);
+}
+.kr-reveal[data-visible='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- headline: "secrets" is struck through as the page loads ---- */
+.kr-strike {
+  position: relative;
+  display: inline-block;
+  color: var(--kr-ink-muted);
+}
+.kr-strike::after {
+  content: '';
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  top: 54%;
+  height: 0.07em;
+  min-height: 3px;
+  background: var(--kr-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: kr-strike 900ms 700ms cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+@keyframes kr-strike {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---- relay diagram: packets travelling along a line ---- */
+.kr-line {
+  position: relative;
+  background: var(--kr-border-strong);
+}
+.kr-line-h {
+  height: 1px;
+  width: 100%;
+}
+.kr-line-v {
+  width: 1px;
+  height: 100%;
+}
+.kr-packet {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--kr-accent);
+  animation: kr-packet-h 2.4s linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+.kr-line-h .kr-packet {
+  top: -3px;
+}
+.kr-line-v .kr-packet {
+  left: -3px;
+  animation-name: kr-packet-v;
+}
+.kr-packet[data-tone='ink'] {
+  background: var(--kr-ink);
+}
+.kr-packet[data-paused='true'] {
+  animation: none;
+  opacity: 0;
+}
+@keyframes kr-packet-h {
+  0% {
+    left: -2%;
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+@keyframes kr-packet-v {
+  0% {
+    top: -2%;
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+/* ---- list items that appear one after another ---- */
+.kr-stagger > * {
+  opacity: 0;
+  transform: translateY(8px);
+  animation: kr-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes kr-rise {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- gateway request log that loops ---- */
+.kr-log-line {
+  opacity: 0;
+  animation: kr-log 9s infinite;
+  animation-delay: calc(var(--i, 0) * 1.5s);
+}
+@keyframes kr-log {
+  0% {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  4%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- vault: the ring that counts down while a secret is visible ---- */
+.kr-ring {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: kr-ring 6s linear infinite;
+}
+@keyframes kr-ring {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+
+/* ---- organization diagram: connectors draw themselves ---- */
+.kr-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 1400ms cubic-bezier(0.3, 0.6, 0.2, 1);
+  transition-delay: var(--delay, 0ms);
+}
+[data-visible='true'] .kr-draw {
+  stroke-dashoffset: 0;
+}
+
+/* ---- gentle pulse for "waiting" states ---- */
+.kr-pulse {
+  animation: kr-pulse 1.6s ease-in-out infinite;
+}
+@keyframes kr-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---- cross-fade between "how it works" panels ---- */
+.kr-stage-panel {
+  transition:
+    opacity 450ms ease,
+    transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.kr-landing) {
+    scroll-behavior: auto;
+  }
+  .kr-landing *,
+  .kr-landing *::before,
+  .kr-landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .kr-reveal,
+  .kr-stagger > *,
+  .kr-log-line {
+    opacity: 1;
+    transform: none;
+  }
+  .kr-strike::after {
+    transform: scaleX(1);
+  }
+  .kr-packet {
+    display: none;
+  }
+  .kr-draw {
+    stroke-dashoffset: 0;
+  }
+}
