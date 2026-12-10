@@ -13,9 +13,15 @@ import { errorMessage } from '@/lib/formErrors';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import { useKeyMutations, useMyKeys, type CreatedKey } from './keysApi';
 
+/** Step 1 lists the model names the provider accepts today, so nobody has to guess one. */
 const exampleFor = (baseUrl: string, key: string) =>
-  `curl ${baseUrl}/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "<model>", "messages": [{"role": "user", "content": "Hello"}]}'`;
-
+  [
+    `# 1. See which models you can use`,
+    `curl ${baseUrl}/models \\\n  -H "Authorization: Bearer ${key}"`,
+    ``,
+    `# 2. Ask one. Replace MODEL_NAME with an id from step 1`,
+    `curl ${baseUrl}/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "MODEL_NAME", "messages": [{"role": "user", "content": "Hello"}]}'`,
+  ].join('\n');
 function Body({ orgId, grant, onClose }: { orgId: string; grant: Grant; onClose: () => void }) {
   const keys = useMyKeys(orgId);
   const { create, revoke } = useKeyMutations(orgId);
