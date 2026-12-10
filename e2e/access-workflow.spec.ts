@@ -28,6 +28,18 @@ test('request, approval, gateway use and revocation', async ({ browser }) => {
   await expect(admin.getByText('AIza-e2e')).toHaveCount(0);
   await admin.keyboard.press('Escape');
 
+  // Admins manage the platform and never use access: no request button, no "My access" page, and
+  // the Usage page only shows people's usage.
+  await expect(admin.getByRole('button', { name: 'Request access' })).toHaveCount(0);
+  await expect(admin.getByRole('columnheader', { name: 'Your access' })).toHaveCount(0);
+  await expect(admin.getByRole('link', { name: 'My access' })).toHaveCount(0);
+  await admin.getByRole('link', { name: 'Usage' }).click();
+  await expect(admin.getByRole('heading', { name: 'Usage by person' })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Your usage' })).toHaveCount(0);
+  await admin.goto(`/w/${orgId}/my-access`);
+  await expect(admin.getByText('You do not have access to this page')).toBeVisible();
+  await admin.getByRole('link', { name: 'Resources' }).click();
+
   // Employee requests; the reviewer is told.
   await employee.reload();
   await employee.getByRole('button', { name: 'Request access' }).click();

@@ -21,7 +21,7 @@ export const PERMISSION_ROWS: readonly PermissionRow[] = [
   {
     id: 'requests:create',
     label: 'Request, renew and use access',
-    roles: ['admin', 'manager', 'employee'],
+    roles: ['manager', 'employee'],
   },
   { id: 'departments:read', label: 'See departments', roles: ['admin', 'manager', 'employee'] },
   { id: 'requests:review', label: 'Approve, ask or reject requests', roles: ['admin', 'manager'] },
@@ -45,7 +45,7 @@ export const ROLE_DETAILS: Record<
 > = {
   admin: {
     name: 'Admin',
-    line: 'Runs the workspace.',
+    line: 'Runs the platform. Never uses the access it hands out.',
     can: [
       'Invite people and offboard them in one step',
       'Create departments and choose their managers',
@@ -53,7 +53,11 @@ export const ROLE_DETAILS: Record<
       "Review anyone's request and revoke any access",
       'See usage per person and search the audit log',
     ],
-    limits: ['Cannot approve their own request', 'Cannot offboard themselves or the last admin'],
+    limits: [
+      'Cannot request, renew or use access, and holds no keys',
+      'Can store a credential but never view it again',
+      'Cannot offboard themselves or the last admin',
+    ],
   },
   manager: {
     name: 'Manager',
@@ -95,8 +99,8 @@ export const RULES = [
     text: 'A manager sees and decides only for the departments they manage. Anything else looks like it does not exist.',
   },
   {
-    title: 'No approving yourself',
-    text: 'Nobody reviews their own request, admins included. A second person always decides.',
+    title: 'Admins manage, they do not use',
+    text: 'Admins set up resources and decide who gets access, but cannot request it, hold a key or view a stored secret. Nobody reviews their own request either.',
   },
   {
     title: 'Outsiders get "not found"',
