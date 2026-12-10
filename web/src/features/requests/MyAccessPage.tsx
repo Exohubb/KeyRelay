@@ -14,6 +14,24 @@ import { MyRequestDialog } from './MyRequestDialog';
 import { RequestAccessDialog, type RequestTarget } from './RequestAccessDialog';
 import { useMyRequests, type AccessRequest } from './requestsApi';
 
+/** Says when access ends in words that match its state: access that has not started has not ended. */
+export function grantTiming(grant: Grant): string {
+  switch (grant.status) {
+    case 'active':
+      return `ends ${formatRelative(grant.expiresAt)} (${formatDate(grant.expiresAt)})`;
+    case 'revoked':
+      return `revoked ${grant.revokedAt ? formatDate(grant.revokedAt) : ''}`;
+    case 'approved':
+    case 'provisioning':
+      return `until ${formatDate(grant.expiresAt)}`;
+    case 'revocation_pending':
+      return 'being removed';
+    case 'failed':
+      return 'could not be set up';
+    default:
+      return `ended ${formatDate(grant.expiresAt)}`;
+  }
+}
 export function MyAccessPage() {
   const workspace = useWorkspace();
   const orgId = workspace?.organizationId ?? '';
@@ -72,12 +90,7 @@ export function MyAccessPage() {
                 <div className="min-w-0 flex-1 basis-48">
                   <div className="font-medium">{grant.resource.name}</div>
                   <div className="text-[13px] text-ink-muted">
-                    {grant.permissionLevel} ·{' '}
-                    {grant.status === 'active'
-                      ? `ends ${formatRelative(grant.expiresAt)} (${formatDate(grant.expiresAt)})`
-                      : grant.status === 'revoked'
-                        ? `revoked ${grant.revokedAt ? formatDate(grant.revokedAt) : ''}`
-                        : `ended ${formatDate(grant.expiresAt)}`}
+                    {grant.permissionLevel} · {grantTiming(grant)}
                   </div>
                   {grant.status === 'provisioning' && grant.mechanism === 'direct' && (
                     <div className="text-[13px] text-ink-muted">
