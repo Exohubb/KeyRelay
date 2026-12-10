@@ -8,6 +8,10 @@ Built as the technical assessment for the Software Developer Intern role at Frig
 
 ![Overview dashboard](docs/screenshots/02-overview-admin.png)
 
+The public home page (`/`) explains how roles, permissions, delivery and the access lifecycle work, with small animated examples. It is built with React and CSS only, respects reduced-motion settings, and its permission table is tested against the server's real permission table.
+
+![Landing page](docs/screenshots/14-landing-page.png)
+
 ## The problem
 
 Teams share API keys and repository access through chat and email. There is no approval record, no expiry, no per-person usage, and offboarding depends on someone remembering what a person had.

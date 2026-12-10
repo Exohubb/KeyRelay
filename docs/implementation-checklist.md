@@ -63,6 +63,13 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done and verified, `[!]` blocked
 
 - [x] README, API reference, architecture, security, testing and limitations documents
 - [ ] Code0 development log: **plan written, activities not yet performed or recorded** (cannot be done by the coding agent)
-- [x] Screenshots (13, from seeded demo data)
+- [x] Screenshots (14, from seeded demo data)
 - [x] Docker images and a full-stack compose profile (built and smoke tested locally)
 - [ ] Public deployment (not done)
+
+## Landing page
+
+- [x] Public home page at `/` explaining delivery methods, roles, lifecycle, organization and security (React and CSS only, loaded on demand)
+- [x] Signed-in redirect moved to `/home`; unknown addresses go to `/`
+- [x] Permission table on the page tested against the server's permission table
+- [x] Reduced-motion support, axe scan (both themes, 1440px and 390px), keyboard-operable tabs and role picker
