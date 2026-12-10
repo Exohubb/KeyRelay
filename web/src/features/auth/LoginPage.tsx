@@ -19,7 +19,7 @@ export function LoginPage() {
   const setSession = useSetSession();
   const { data: session } = useSession();
   const [formError, setFormError] = useState<string | null>(null);
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/';
+  const redirectTo = (location.state as { from?: string } | null)?.from ?? '/home';
   const {
     register,
     handleSubmit,

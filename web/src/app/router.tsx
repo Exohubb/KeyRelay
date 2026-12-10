@@ -1,7 +1,8 @@
 /**
- * Route table. Public: sign-in, sign-up, invitations. Everything else requires a session.
+ * Route table. Public: landing page, sign-in, sign-up, invitations. Everything else requires a
+ * session.
  */
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
@@ -21,13 +22,21 @@ import { OnboardingPage } from '@/features/workspaces/OnboardingPage';
 import { RequirePermission } from '@/features/workspaces/RequirePermission';
 
 export const router = createBrowserRouter([
+  {
+    path: '/',
+    HydrateFallback: () => null,
+    // Loaded on demand so signed-in users never download the marketing page.
+    lazy: async () => ({
+      Component: (await import('@/features/landing/LandingPage')).LandingPage,
+    }),
+  },
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignupPage /> },
   { path: '/invite/:token', element: <InvitePage /> },
   {
     element: <RequireAuth />,
     children: [
-      { path: '/', element: <HomeRedirect /> },
+      { path: '/home', element: <HomeRedirect /> },
       { path: '/onboarding', element: <OnboardingPage /> },
       {
         path: '/w/:orgId',
@@ -76,5 +85,5 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  { path: '*', element: <HomeRedirect /> },
+  { path: '*', element: <Navigate to="/" replace /> },
 ]);

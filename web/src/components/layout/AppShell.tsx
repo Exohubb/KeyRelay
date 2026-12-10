@@ -161,7 +161,7 @@ export function AppShell() {
   }, [workspace]);
 
   // Opening a workspace the user does not belong to (or an old link) goes back to their own.
-  if (!workspace) return <Navigate to="/" replace />;
+  if (!workspace) return <Navigate to="/home" replace />;
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">

@@ -19,7 +19,7 @@ function renderLogin() {
   const router = createMemoryRouter(
     [
       { path: '/login', element: <LoginPage /> },
-      { path: '/', element: <p>Signed-in home</p> },
+      { path: '/home', element: <p>Signed-in home</p> },
     ],
     { initialEntries: ['/login'] },
   );
