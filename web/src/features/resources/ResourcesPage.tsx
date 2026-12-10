@@ -238,9 +238,11 @@ export function ResourcesPage() {
                     <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
                       Policy
                     </th>
-                    <th scope="col" className="px-4 py-2 font-medium">
-                      {viewingArchived ? 'Status' : 'Your access'}
-                    </th>
+                    {(viewingArchived || canRequest) && (
+                      <th scope="col" className="px-4 py-2 font-medium">
+                        {viewingArchived ? 'Status' : 'Your access'}
+                      </th>
+                    )}
                     {canManage && (
                       <th scope="col" className="w-28 px-4 py-2">
                         <span className="sr-only">Actions</span>
@@ -288,38 +290,40 @@ export function ResourcesPage() {
                           {resource.requiresApproval ? 'Needs approval' : 'No approval needed'}
                         </div>
                       </td>
-                      <td className="px-4 py-3">
-                        {viewingArchived ? (
-                          <Badge>Archived</Badge>
-                        ) : canRequest ? (
-                          <AccessCell
-                            resource={resource}
-                            onRequest={() =>
-                              setRequestTarget({
-                                kind: 'new',
-                                resourceId: resource.id,
-                                resourceName: resource.name,
-                                permissionLevels: resource.permissionLevels,
-                                maxDurationHours: resource.maxDurationHours,
-                                requiresApproval: resource.requiresApproval,
-                                githubRepo: resource.direct
-                                  ? `${resource.direct.owner}/${resource.direct.repo}`
-                                  : undefined,
-                              })
-                            }
-                            onRenew={() =>
-                              resource.myAccess &&
-                              setRequestTarget({
-                                kind: 'renewal',
-                                grantId: resource.myAccess.grantId,
-                                resourceName: resource.name,
-                                permissionLevel: resource.myAccess.permissionLevel,
-                                maxDurationHours: resource.maxDurationHours,
-                              })
-                            }
-                          />
-                        ) : null}
-                      </td>
+                      {(viewingArchived || canRequest) && (
+                        <td className="px-4 py-3">
+                          {viewingArchived ? (
+                            <Badge>Archived</Badge>
+                          ) : (
+                            <AccessCell
+                              resource={resource}
+                              onRequest={() =>
+                                setRequestTarget({
+                                  kind: 'new',
+                                  resourceId: resource.id,
+                                  resourceName: resource.name,
+                                  permissionLevels: resource.permissionLevels,
+                                  maxDurationHours: resource.maxDurationHours,
+                                  requiresApproval: resource.requiresApproval,
+                                  githubRepo: resource.direct
+                                    ? `${resource.direct.owner}/${resource.direct.repo}`
+                                    : undefined,
+                                })
+                              }
+                              onRenew={() =>
+                                resource.myAccess &&
+                                setRequestTarget({
+                                  kind: 'renewal',
+                                  grantId: resource.myAccess.grantId,
+                                  resourceName: resource.name,
+                                  permissionLevel: resource.myAccess.permissionLevel,
+                                  maxDurationHours: resource.maxDurationHours,
+                                })
+                              }
+                            />
+                          )}
+                        </td>
+                      )}
                       {canManage && (
                         <td className="px-2 py-2.5">
                           <div className="flex justify-end gap-1">

@@ -1,5 +1,6 @@
 /**
- * Usage page: your own gateway usage, and for admins and managers the usage of the people they oversee.
+ * Usage page: your own gateway usage (for people who use access), and for admins and managers the
+ * usage of the people they oversee. Admins do not use access, so they see only the second part.
  */
 import { useState } from 'react';
 import { SelectInput } from '@/components/ui/Field';
@@ -14,9 +15,10 @@ const number = new Intl.NumberFormat();
 export function UsagePage() {
   const workspace = useWorkspace();
   const canSeeTeam = useCan('grants:manage');
+  const usesAccess = useCan('requests:create');
   const [days, setDays] = useState(7);
   const orgId = workspace?.organizationId ?? '';
-  const mine = useMyUsage(orgId, days);
+  const mine = useMyUsage(orgId, days, usesAccess);
   const team = useTeamUsage(orgId, days, canSeeTeam);
   if (!workspace) return null;
 
@@ -34,7 +36,11 @@ export function UsagePage() {
       <header className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Usage</h1>
-          <p className="text-ink-muted">Requests made through the API gateway.</p>
+          <p className="text-ink-muted">
+            {usesAccess
+              ? 'Requests made through the API gateway.'
+              : 'Requests made through the API gateway, by person.'}
+          </p>
         </div>
         <SelectInput
           aria-label="Time range"
@@ -48,65 +54,72 @@ export function UsagePage() {
         </SelectInput>
       </header>
 
-      <section aria-labelledby="my-usage" className="rounded-panel border border-border bg-surface">
-        <h2 id="my-usage" className="border-b border-border px-4 py-3 font-medium">
-          Your usage
-        </h2>
-        {mine.isPending ? (
-          <div className="p-4">
-            <Skeleton className="h-48" />
-          </div>
-        ) : mine.error ? (
-          <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />
-        ) : totals.requests === 0 ? (
-          <EmptyState
-            title="No gateway requests yet"
-            description="Requests you send with your API keys are counted here."
-          />
-        ) : (
-          <div className="flex flex-col gap-4 p-4">
-            <dl className="flex flex-wrap gap-x-8 gap-y-2">
-              <div>
-                <dt className="text-[13px] text-ink-muted">Requests</dt>
-                <dd className="text-lg font-semibold">{number.format(totals.requests)}</dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-ink-muted">Tokens</dt>
-                <dd className="text-lg font-semibold">{number.format(totals.tokens)}</dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-ink-muted">Failed or blocked</dt>
-                <dd className="text-lg font-semibold">{number.format(totals.errors)}</dd>
-              </div>
-            </dl>
-            <UsageChart days={mine.data.days} />
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-border text-xs text-ink-muted">
-                  <th scope="col" className="py-2 font-medium">
-                    Resource
-                  </th>
-                  <th scope="col" className="py-2 text-right font-medium">
-                    Requests
-                  </th>
-                  <th scope="col" className="py-2 text-right font-medium">
-                    Tokens
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {mine.data.byResource.map((row) => (
-                  <tr key={row.resourceId} className="border-b border-border last:border-0">
-                    <td className="py-2">{row.name}</td>
-                    <td className="py-2 text-right tabular-nums">{number.format(row.requests)}</td>
-                    <td className="py-2 text-right tabular-nums">{number.format(row.tokens)}</td>
+      {usesAccess && (
+        <section
+          aria-labelledby="my-usage"
+          className="rounded-panel border border-border bg-surface"
+        >
+          <h2 id="my-usage" className="border-b border-border px-4 py-3 font-medium">
+            Your usage
+          </h2>
+          {mine.isPending ? (
+            <div className="p-4">
+              <Skeleton className="h-48" />
+            </div>
+          ) : mine.error ? (
+            <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />
+          ) : totals.requests === 0 ? (
+            <EmptyState
+              title="No gateway requests yet"
+              description="Requests you send with your API keys are counted here."
+            />
+          ) : (
+            <div className="flex flex-col gap-4 p-4">
+              <dl className="flex flex-wrap gap-x-8 gap-y-2">
+                <div>
+                  <dt className="text-[13px] text-ink-muted">Requests</dt>
+                  <dd className="text-lg font-semibold">{number.format(totals.requests)}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-ink-muted">Tokens</dt>
+                  <dd className="text-lg font-semibold">{number.format(totals.tokens)}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-ink-muted">Failed or blocked</dt>
+                  <dd className="text-lg font-semibold">{number.format(totals.errors)}</dd>
+                </div>
+              </dl>
+              <UsageChart days={mine.data.days} />
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-border text-xs text-ink-muted">
+                    <th scope="col" className="py-2 font-medium">
+                      Resource
+                    </th>
+                    <th scope="col" className="py-2 text-right font-medium">
+                      Requests
+                    </th>
+                    <th scope="col" className="py-2 text-right font-medium">
+                      Tokens
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                </thead>
+                <tbody>
+                  {mine.data.byResource.map((row) => (
+                    <tr key={row.resourceId} className="border-b border-border last:border-0">
+                      <td className="py-2">{row.name}</td>
+                      <td className="py-2 text-right tabular-nums">
+                        {number.format(row.requests)}
+                      </td>
+                      <td className="py-2 text-right tabular-nums">{number.format(row.tokens)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {canSeeTeam && (
         <section

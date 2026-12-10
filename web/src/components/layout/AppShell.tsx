@@ -36,6 +36,8 @@ interface NavItem {
   label: string;
   icon: ComponentType<{ className?: string }>;
   permission?: Permission;
+  /** Shown when the person holds at least one of these. */
+  anyOf?: Permission[];
   end?: boolean;
   /** Shows the number of requests waiting for the reviewer. */
   showReviewCount?: boolean;
@@ -49,7 +51,12 @@ const NAV_SECTIONS: { heading?: string; items: NavItem[] }[] = [
       { to: '', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: 'resources', label: 'Resources', icon: Library, permission: 'resources:read' },
       { to: 'my-access', label: 'My access', icon: KeyRound, permission: 'requests:create' },
-      { to: 'usage', label: 'Usage', icon: BarChart3, permission: 'requests:create' },
+      {
+        to: 'usage',
+        label: 'Usage',
+        icon: BarChart3,
+        anyOf: ['requests:create', 'analytics:read'],
+      },
       { to: 'notifications', label: 'Notifications', icon: Bell, showUnreadCount: true },
     ],
   },
@@ -99,7 +106,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <nav aria-label="Main" className="flex flex-col gap-4">
         {NAV_SECTIONS.map((section) => {
           const items = section.items.filter(
-            (item) => !item.permission || workspace.permissions.includes(item.permission),
+            (item) =>
+              (!item.permission || workspace.permissions.includes(item.permission)) &&
+              (!item.anyOf || item.anyOf.some((p) => workspace.permissions.includes(p))),
           );
           if (items.length === 0) return null;
           return (

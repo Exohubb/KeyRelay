@@ -5,10 +5,19 @@
 import { Outlet } from 'react-router';
 import type { Permission } from '@/features/auth/authApi';
 import { EmptyState } from '@/components/ui/StateViews';
-import { useCan } from './useWorkspace';
+import { useWorkspace } from './useWorkspace';
 
-export function RequirePermission({ permission }: { permission: Permission }) {
-  const allowed = useCan(permission);
+export function RequirePermission({
+  permission,
+  anyOf,
+}: {
+  permission?: Permission;
+  /** Allows the page when the person holds at least one of these. */
+  anyOf?: readonly Permission[];
+}) {
+  const workspace = useWorkspace();
+  const required = anyOf ?? (permission ? [permission] : []);
+  const allowed = required.some((item) => workspace?.permissions.includes(item));
   if (!allowed) {
     return (
       <EmptyState

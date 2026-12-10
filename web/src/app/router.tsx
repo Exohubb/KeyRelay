@@ -54,8 +54,12 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequirePermission permission="requests:create" />,
+            children: [{ path: 'my-access', element: <MyAccessPage /> }],
+          },
+          {
+            // Anyone who uses access sees their own usage; admins and managers see their people's.
+            element: <RequirePermission anyOf={['requests:create', 'analytics:read']} />,
             children: [
-              { path: 'my-access', element: <MyAccessPage /> },
               {
                 path: 'usage',
                 // Loaded on demand: the chart library is large and most visits never need it.

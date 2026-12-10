@@ -35,11 +35,11 @@ export interface TeamUsage {
   }[];
 }
 
-export const useMyUsage = (orgId: string, days = 7) =>
+export const useMyUsage = (orgId: string, days = 7, enabled = true) =>
   useQuery({
     queryKey: ['org', orgId, 'usage', 'mine', days],
     queryFn: () => apiRequest<UsageSummary>(`/orgs/${orgId}/usage/mine?days=${days}`),
-    enabled: Boolean(orgId),
+    enabled: enabled && Boolean(orgId),
   });
 
 export const useTeamUsage = (orgId: string, days: number, enabled: boolean) =>

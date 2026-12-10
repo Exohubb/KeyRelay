@@ -30,6 +30,7 @@ export function OverviewPage() {
   const workspace = useWorkspace();
   const canSeeMembers = useCan('members:read');
   const canReview = useCan('requests:review');
+  const usesAccess = useCan('requests:create');
   const isAdmin = workspace?.role === 'admin';
   const orgId = workspace?.organizationId ?? '';
 
@@ -38,8 +39,9 @@ export function OverviewPage() {
   const invitations = useInvitations(orgId, isAdmin);
   const resources = useResources(orgId, allActiveResources);
   const reviewCount = useReviewCount(orgId, canReview);
-  const myGrants = useMyGrants(orgId);
-  const myRequests = useMyRequests(orgId);
+  // Admins manage the platform and hold no access, so they have no grants or requests to fetch.
+  const myGrants = useMyGrants(usesAccess ? orgId : '');
+  const myRequests = useMyRequests(usesAccess ? orgId : '');
   const now = useNow();
   if (!workspace) return null;
 
@@ -88,7 +90,7 @@ export function OverviewPage() {
       action: 'Renew',
     });
   }
-  const attentionLoading = myGrants.isPending || myRequests.isPending;
+  const attentionLoading = usesAccess && (myGrants.isPending || myRequests.isPending);
 
   return (
     <div className="flex flex-col gap-6">
