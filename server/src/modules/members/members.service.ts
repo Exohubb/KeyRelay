@@ -1,6 +1,7 @@
 /**
  * Membership listing and changes (role, department).
- * All queries are scoped by organization. The last remaining admin cannot be demoted.
+ * All queries are scoped by organization. The last remaining admin cannot be demoted, and nobody
+ * who still holds access can become an admin (admins manage the platform and do not use access).
  */
 import type { Types } from 'mongoose';
 import { conflict, notFound } from '../../shared/errors.js';
@@ -8,6 +9,8 @@ import { toSkipLimit } from '../../shared/pagination.js';
 import { escapeRegex } from '../../shared/regex.js';
 import { recordAudit } from '../audit/audit.service.js';
 import { DepartmentModel } from '../departments/department.model.js';
+import { AccessGrantModel } from '../grants/accessGrant.model.js';
+import { AccessRequestModel, OPEN_REQUEST_STATUSES } from '../requests/accessRequest.model.js';
 import { UserModel } from '../users/user.model.js';
 import { MembershipModel } from './membership.model.js';
 import type { ListMembersQuery, UpdateMemberInput } from './members.schemas.js';
@@ -69,6 +72,27 @@ async function assertAnotherAdminRemains(
   }
 }
 
+/** Admins never hold access, so a person must hand back what they have before becoming one. */
+async function assertHoldsNoAccess(organizationId: Types.ObjectId, userId: Types.ObjectId) {
+  const [grants, requests] = await Promise.all([
+    AccessGrantModel.countDocuments({
+      organizationId,
+      userId,
+      status: { $in: ['approved', 'provisioning', 'active'] },
+      expiresAt: { $gt: new Date() },
+    }),
+    AccessRequestModel.countDocuments({
+      organizationId,
+      requesterId: userId,
+      status: { $in: OPEN_REQUEST_STATUSES },
+    }),
+  ]);
+  if (grants > 0 || requests > 0) {
+    throw conflict(
+      'This person still has access or open requests. Admins manage the platform and do not hold access, so revoke their access and cancel their requests first.',
+    );
+  }
+}
 export async function updateMember(
   organizationId: Types.ObjectId,
   actorUserId: Types.ObjectId,
@@ -87,6 +111,7 @@ export async function updateMember(
 
   if (input.role && input.role !== membership.role) {
     if (membership.role === 'admin') await assertAnotherAdminRemains(organizationId, targetUserId);
+    if (input.role === 'admin') await assertHoldsNoAccess(organizationId, targetUserId);
     changes.role = { from: membership.role, to: input.role };
     membership.role = input.role;
   }

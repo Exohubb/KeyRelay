@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { AuditLogModel } from '../src/modules/audit/auditLog.model.js';
 import { AccessGrantModel } from '../src/modules/grants/accessGrant.model.js';
+import { MembershipModel } from '../src/modules/members/membership.model.js';
 import { CredentialModel } from '../src/modules/vault/credential.model.js';
 import { ResourceModel } from '../src/modules/resources/resource.model.js';
 import { createMockUpstream, pinClockMidWindow } from './helpers/gatewayFixture.js';
@@ -180,7 +181,7 @@ describe('revealing credentials', () => {
     const entry = await AuditLogModel.findOne({ action: 'credential.revealed' }).lean();
     expect(entry?.actorUserId?.toString()).toBe(employee.userId);
     expect(entry?.organizationId.toString()).toBe(orgId);
-    expect(entry?.metadata).toMatchObject({ version: 1, via: 'grant' });
+    expect(entry?.metadata).toMatchObject({ version: 1 });
     expect(JSON.stringify(entry)).not.toContain('SuperSecret99');
   });
 
@@ -212,16 +213,23 @@ describe('revealing credentials', () => {
     );
   });
 
-  it('lets an admin reveal, marked as an admin reveal in the audit log', async () => {
+  it('never shows a stored secret to an admin, who manages credentials but does not use them', async () => {
     const { admin, resource, base } = await vaultWithAccess();
-    expect((await admin.post(`${base}/resources/${resource.id}/credential/reveal`)).status).toBe(
-      200,
-    );
-    expect(
-      (await AuditLogModel.findOne({ action: 'credential.revealed' }).lean())?.metadata,
-    ).toMatchObject({ via: 'admin' });
+    const response = await admin.post(`${base}/resources/${resource.id}/credential/reveal`);
+    expect(response.status).toBe(403);
+    expect(JSON.stringify(response.body)).not.toContain('SuperSecret99');
+    expect(await AuditLogModel.countDocuments({ action: 'credential.revealed' })).toBe(0);
   });
 
+  it('refuses an admin who still holds a grant from before admins were kept away from access', async () => {
+    const { employee, resource, base } = await vaultWithAccess();
+    // Promotion is normally blocked while someone holds access, so this models older data.
+    await MembershipModel.updateOne({ userId: employee.userId }, { role: 'admin' });
+    const response = await employee.post(`${base}/resources/${resource.id}/credential/reveal`);
+    expect(response.status).toBe(403);
+    expect(JSON.stringify(response.body)).not.toContain('SuperSecret99');
+    expect(await AuditLogModel.countDocuments({ action: 'credential.revealed' })).toBe(0);
+  });
   it('never reveals the credential of a gateway resource, to anyone', async () => {
     const { app } = setupApp();
     const { admin, orgId } = await createTeam(app);
@@ -247,7 +255,7 @@ describe('revealing credentials', () => {
 
   it('does not return a secret whose ciphertext was moved to another resource', async () => {
     const { app } = setupApp();
-    const { admin, orgId } = await createTeam(app);
+    const { admin, orgId, employee, manager } = await createTeam(app);
     const a = await createResource(admin, orgId, {
       name: 'Alpha',
       mechanism: 'vault',
@@ -264,7 +272,10 @@ describe('revealing credentials', () => {
       { iv: stolen!.iv, tag: stolen!.tag, ciphertext: stolen!.ciphertext },
     );
 
-    const response = await admin.post(`/orgs/${orgId}/resources/${b.id}/credential/reveal`);
+    const request = (await employee.post(`/orgs/${orgId}/requests`, requestBody(b.id))).body.data;
+    await manager.post(`/orgs/${orgId}/requests/${request.id}/approve`, {});
+
+    const response = await employee.post(`/orgs/${orgId}/resources/${b.id}/credential/reveal`);
     expect(response.status).toBe(500);
     expect(JSON.stringify(response.body)).not.toContain('secret-for-resource');
   });

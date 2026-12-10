@@ -71,6 +71,31 @@ describe('virtual keys', () => {
   });
 });
 
+describe('admins and access', () => {
+  it('does not let an admin ask for, renew or create keys for access', async () => {
+    const { admin, resource, grant, base } = await setupGateway();
+    expect((await admin.post(`${base}/requests`, requestBody(resource.id))).status).toBe(403);
+    expect(
+      (await admin.post(`${base}/grants/${grant.id}/renewals`, { durationHours: 24, reason: 'x' }))
+        .status,
+    ).toBe(403);
+    expect((await admin.post(`${base}/grants/${grant.id}/keys`)).status).toBe(403);
+  });
+  it('makes someone hand back their access before they can become an admin', async () => {
+    const { admin, employee, grant, base, call, upstream } = await setupGateway();
+    const promote = () => admin.patch(`${base}/members/${employee.userId}`, { role: 'admin' });
+
+    const blocked = await promote();
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.message).toMatch(/revoke their access/i);
+    expect((await call()).status).toBe(200);
+
+    await admin.post(`${base}/grants/${grant.id}/revoke`, {});
+    expect((await promote()).status).toBe(200);
+    expect((await call()).status).toBe(403);
+    expect(upstream.calls).toHaveLength(1);
+  });
+});
 describe('forwarding', () => {
   it('forwards to the fixed provider URL with the company credential, never the virtual key', async () => {
     const { call, upstream, key } = await setupGateway();
@@ -233,6 +258,15 @@ describe('authentication and access', () => {
     expect(upstream.calls).toHaveLength(0);
   });
 
+  it('refuses a key whose owner has become an admin, since admins manage and do not use access', async () => {
+    const { employee, call, upstream } = await setupGateway();
+    // Promotion is normally blocked while someone holds access, so this models a key that predates the rule.
+    await MembershipModel.updateOne({ userId: employee.userId }, { role: 'admin' });
+    const response = await call();
+    expect(response.status).toBe(403);
+    expect(response.body.error.message).toMatch(/admins cannot use/i);
+    expect(upstream.calls).toHaveLength(0);
+  });
   it('refuses the key when the resource is archived', async () => {
     const { admin, resource, base, call } = await setupGateway();
     await admin.patch(`${base}/resources/${resource.id}`, { status: 'archived' });

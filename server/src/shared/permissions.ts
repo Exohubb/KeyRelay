@@ -2,6 +2,10 @@
  * Single source of truth for what each organization role may do.
  * Routes ask for a named permission instead of checking role names, so access rules
  * can be reviewed and tested in one place.
+ *
+ * Admins run the platform and never hold access themselves: `requests:create` (asking for, renewing
+ * and using access) belongs to managers and employees only. That keeps the people who store the
+ * company's credentials away from using them.
  */
 export const ROLES = ['admin', 'manager', 'employee'] as const;
 export type Role = (typeof ROLES)[number];
@@ -14,7 +18,7 @@ const PERMISSIONS = {
   'departments:manage': ['admin'],
   'resources:read': ['admin', 'manager', 'employee'],
   'resources:manage': ['admin'],
-  'requests:create': ['admin', 'manager', 'employee'],
+  'requests:create': ['manager', 'employee'],
   'requests:review': ['admin', 'manager'],
   'grants:manage': ['admin', 'manager'],
   'audit:read': ['admin'],

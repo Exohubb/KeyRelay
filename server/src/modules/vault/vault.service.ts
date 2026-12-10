@@ -135,12 +135,11 @@ export async function revealCredential(
     );
   }
 
-  let via: 'admin' | 'grant' = 'admin';
-  if (actor.role !== 'admin') {
-    const grant = await findUsableGrant(actor.organizationId, actor.userId, resource._id);
-    if (!grant) throw forbidden('You need active access to this resource to view its credential.');
-    via = 'grant';
-  }
+  // Nobody views a stored secret without an active grant, admins included: they store credentials
+  // and manage who may use them, but do not use them.
+  if (actor.role === 'admin') throw forbidden('Admins manage credentials but cannot view them.');
+  const grant = await findUsableGrant(actor.organizationId, actor.userId, resource._id);
+  if (!grant) throw forbidden('You need active access to this resource to view its credential.');
 
   const limit = await deps.rateLimiter
     .hit(`reveal:${actor.userId}`, REVEALS_PER_MINUTE, 60)
@@ -157,7 +156,7 @@ export async function revealCredential(
     action: 'credential.revealed',
     targetType: 'resource',
     targetId: resource._id,
-    metadata: { resource: resource.name, version: current.version, via },
+    metadata: { resource: resource.name, version: current.version },
     ip: actor.ip,
   });
   return { secret: current.secret, version: current.version };

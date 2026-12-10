@@ -36,6 +36,12 @@ describe('hasPermission', () => {
     expect(permissionsForRole('employee')).not.toContain('grants:manage');
   });
 
+  it('keeps access out of the admin role: admins manage the platform and do not use access', () => {
+    expect(hasPermission('admin', 'requests:create')).toBe(false);
+    expect(permissionsForRole('admin')).not.toContain('requests:create');
+    expect(hasPermission('manager', 'requests:create')).toBe(true);
+    expect(hasPermission('employee', 'requests:create')).toBe(true);
+  });
   it('keeps resource management and approvals separate', () => {
     expect(hasPermission('admin', 'resources:manage')).toBe(true);
     expect(hasPermission('manager', 'resources:manage')).toBe(false);

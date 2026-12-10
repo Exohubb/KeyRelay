@@ -40,15 +40,19 @@ export async function authenticateVirtualKey(rawKey: string): Promise<GatewayCon
   const now = new Date();
   const [grant, membership, resource] = await Promise.all([
     AccessGrantModel.findOne({ _id: key.grantId, organizationId: key.organizationId }).lean(),
-    MembershipModel.exists({
+    MembershipModel.findOne({
       organizationId: key.organizationId,
       userId: key.userId,
       status: 'active',
-    }),
+    })
+      .select('role')
+      .lean(),
     ResourceModel.findOne({ _id: key.resourceId, organizationId: key.organizationId }).lean(),
   ]);
 
   if (!membership) throw accessEnded('Your access to this workspace has ended.');
+  // A key issued before someone became an admin stops working: admins manage, they do not use.
+  if (membership.role === 'admin') throw accessEnded('Admins cannot use gateway keys.');
   if (!grant || grant.status === 'revoked')
     throw accessEnded('Your access to this resource was revoked.');
   if (grant.status !== 'active' || grant.expiresAt <= now)

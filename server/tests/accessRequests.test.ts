@@ -174,12 +174,15 @@ describe('reviewing requests', () => {
     expect((await employee.get(`${base}/requests/review`)).status).toBe(403);
   });
 
-  it('does not let a person approve their own request, including admins', async () => {
-    const { admin, manager, resource, base } = await setup();
-    const adminRequest = (await admin.post(`${base}/requests`, requestBody(resource.id))).body.data;
-    const selfApproval = await admin.post(`${base}/requests/${adminRequest.id}/approve`, {});
-    expect(selfApproval.status).toBe(403);
+  it('does not let an admin ask for access at all, since admins manage and do not use access', async () => {
+    const { admin, resource, base } = await setup();
+    const response = await admin.post(`${base}/requests`, requestBody(resource.id));
+    expect(response.status).toBe(403);
+    expect(await AccessRequestModel.countDocuments({ requesterId: admin.userId })).toBe(0);
+  });
 
+  it('does not let a person approve their own request', async () => {
+    const { manager, resource, base } = await setup();
     const managerRequest = (await manager.post(`${base}/requests`, requestBody(resource.id))).body
       .data;
     expect((await manager.post(`${base}/requests/${managerRequest.id}/approve`, {})).status).toBe(

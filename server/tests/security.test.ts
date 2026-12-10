@@ -65,12 +65,12 @@ describe('NoSQL operator injection', () => {
   });
 
   it('rejects MongoDB operators sent as values in request bodies and for ids', async () => {
-    const { admin, orgId } = await createTeam(app);
+    const { admin, employee, orgId } = await createTeam(app);
     const base = `/orgs/${orgId}`;
-    expect((await admin.post(`${base}/requests`, requestBody('x'.repeat(24)))).status).toBe(422);
+    expect((await employee.post(`${base}/requests`, requestBody('x'.repeat(24)))).status).toBe(422);
     expect(
       (
-        await admin.post(`${base}/requests`, {
+        await employee.post(`${base}/requests`, {
           ...requestBody('000000000000000000000000'),
           resourceId: { $ne: null },
         })

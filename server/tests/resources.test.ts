@@ -3,7 +3,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { createResource, createTeam, requestBody, TestClient } from './helpers/testClient.js';
+import {
+  addMember,
+  createResource,
+  createTeam,
+  requestBody,
+  TestClient,
+} from './helpers/testClient.js';
 import { useTestDatabase } from './helpers/testDatabase.js';
 
 useTestDatabase();
@@ -131,11 +137,13 @@ describe('resource visibility', () => {
 
     const other = await TestClient.signUp(app, 'Bob', 'bob@b.test');
     const otherOrg = (await other.post('/orgs', { name: 'Beta' })).body.data.id;
+    // Bob administers Beta, which cannot request access, so a Beta employee tries to reach Alpha's resource.
+    const otherEmployee = await addMember(app, other, otherOrg, 'beth@b.test', 'employee');
 
     expect((await other.get(`/orgs/${otherOrg}/resources`)).body.data).toEqual([]);
-    expect((await other.post(`/orgs/${otherOrg}/requests`, requestBody(foreign.id))).status).toBe(
-      404,
-    );
+    expect(
+      (await otherEmployee.post(`/orgs/${otherOrg}/requests`, requestBody(foreign.id))).status,
+    ).toBe(404);
     expect(
       (await other.patch(`/orgs/${otherOrg}/resources/${foreign.id}`, { name: 'Hijacked' })).status,
     ).toBe(404);
