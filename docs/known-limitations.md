@@ -21,10 +21,10 @@ This list is kept current as features are built. It describes what the software 
 - **No self-approval.** Nobody can approve their own request, including admins, so a workspace needs a second admin to approve an admin's request. Resources that do not require approval grant access immediately.
 - **Managers act on departments, not individuals.** A manager reviews requests from members of the departments they manage. A person with no department has no manager and can only be reviewed by an admin.
 - **Renewal only for active access.** Expired or revoked access needs a new request, not a renewal.
-- **Only vault and gateway resources can be created.** Direct provider access (GitHub) is rejected by the API until its adapter exists. Granted access is an entitlement recorded in KeyRelay. Credential retrieval and virtual keys arrive with the vault and gateway.
-- **Expired grants are cleaned up lazily.** Expiry is enforced on every access check from `expiresAt`. A grant's stored status changes to `expired` when the same person's slot is next needed, until the background worker is added.
+- **Granted access is delivered by the resource's mechanism.** Vault and gateway access is active at approval. GitHub access starts only after the person accepts the invitation, and ends only after GitHub confirms removal.
+- **Expiry cleanup depends on the worker.** Access is denied from `expiresAt` on every check, so a stopped worker never extends access. It does delay stored status changes, key disabling, expiry notices and GitHub removals until it runs again.
 - **Revocation of vault access does not invalidate a copied credential.** The revoke dialog says so. Rotate the credential at the provider when needed.
-- **No notifications yet.** Reviewers see a count in the sidebar and requesters see status on the Overview and My access pages. Push or email notifications are planned.
+- **Notifications are in-app only.** They refresh by polling every 30 seconds. There is no email and no real-time push.
 
 ## Vault and gateway
 
@@ -38,3 +38,20 @@ This list is kept current as features are built. It describes what the software 
 - **Usage records are kept forever.** There is no retention period or cleanup yet.
 - **Gateway routes are limited** to chat completions, embeddings (OpenAI and OpenRouter) and listing models. Images, audio, files and assistants are not forwarded.
 - **Upstream timeout is 2 minutes.** Real Gemini calls took 25 to 47 seconds during testing, and one separate call timed out at 90 seconds.
+
+## GitHub
+
+- **Not tested against the real GitHub API.** The adapter was built from GitHub's documentation and tested against a stateful fake that follows the documented behavior. A real run needs a test organization, a repository and a fine-grained token (see `docs/testing.md`).
+- **Usernames are typed and not verified.** There is no "Sign in with GitHub". Someone could enter another person's username and trigger an invitation to them, but access only starts if that account accepts, and the admin approves every request.
+- **Only two permission levels** are offered, `pull` (read) and `push` (write).
+- **One repository per resource**, and the token needs repository Administration permission, which GitHub offers no narrower option for managing collaborators.
+- **Invitation limits.** GitHub limits repository invitations to 50 per 24 hours, which would surface as a failed provisioning with GitHub's message.
+
+## Lifecycle and operations
+
+- **Polling worker.** The worker checks for due work every 15 seconds. It is safe to run several workers, but there is no dashboard for worker health.
+- **Removals can stall.** If GitHub keeps refusing a removal, the grant stays "removing access", admins are alerted and the person must be removed in GitHub by hand.
+- **Offboarding does not delete anything.** The membership is closed, access ends and the person disappears from lists, but their audit history and records stay.
+- **No deployment.** The project runs locally and in containers, and has not been deployed to a public host.
+- **Browser support.** End-to-end tests ran in Chromium only.
+- **Dependency scanning** runs in CI as an audit step. There is no automated dependency update tool.

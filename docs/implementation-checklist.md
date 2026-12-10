@@ -35,33 +35,34 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done and verified, `[!]` blocked
 
 ## Phase 5: Integrations
 
-- [x] Adapter interface (gateway providers; the GitHub adapter is Phase 5)
-- [ ] GitHub adapter (verified with a dev account)
+- [x] Provider descriptions with capabilities (gateway providers)
+- [x] GitHub adapter (**tested against a faithful fake only, not the real GitHub API**)
 - [x] Gemini and OpenAI-compatible adapters (Gemini verified live; OpenAI, Groq and OpenRouter documented but not tested live)
 
 ## Phase 6: Lifecycle
 
-- [ ] Worker: expiry, revocation, retries
-- [ ] Offboarding
-- [ ] Audit log search
-- [ ] Notifications
+- [x] Worker: expiry, warnings, GitHub provisioning, revocation and retries with backoff
+- [x] Offboarding
+- [x] Audit log search
+- [x] Notifications (in-app, polling; no email or real-time push)
 
 ## Phase 7: Product surface
 
-- [ ] Organization dashboard
-- [ ] Employee dashboard
-- [ ] Search, filters, empty/loading/error states
+- [x] Workspace analytics for admins and managers, built from real data
+- [x] Personal overview with "needs attention" items
+- [x] Search, filters, pagination and empty, loading and error states
 
 ## Phase 8: Quality
 
-- [ ] Integration tests for core workflows
-- [ ] Playwright critical path
-- [ ] Security review
-- [ ] Responsive and accessibility pass
+- [x] Integration tests for core workflows
+- [x] Playwright journeys (access and gateway, GitHub and offboarding)
+- [x] Security review: adversarial tests, dependency audit, secret scan of git history
+- [x] Accessibility scan (axe, both themes, main pages) and responsive checks (390px)
 
 ## Phase 9: Submission
 
-- [ ] README, docs, known limitations
-- [ ] Code0 development log (user-performed activities)
-- [ ] Screenshots or demo
-- [ ] Deployment
+- [x] README, API reference, architecture, security, testing and limitations documents
+- [ ] Code0 development log: **plan written, activities not yet performed or recorded** (cannot be done by the coding agent)
+- [x] Screenshots (13, from seeded demo data)
+- [x] Docker images and a full-stack compose profile (built and smoke tested locally)
+- [ ] Public deployment (not done)
