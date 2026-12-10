@@ -7,6 +7,9 @@ COPY web/package.json web/
 # The build stage installs everything: the TypeScript compiler lives at the workspace root.
 RUN npm ci
 COPY web web
+# One server file is shared with the web tests (they check the landing page's permission table against
+# it), and `tsc` type-checks the tests, so the build needs it too.
+COPY server/src/shared/permissions.ts server/src/shared/permissions.ts
 RUN npm run build -w web
 
 FROM nginx:1.27-alpine
