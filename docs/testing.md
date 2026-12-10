@@ -4,7 +4,7 @@
 
 | Layer                    | Tool                                      | Count      | Command                |
 | ------------------------ | ----------------------------------------- | ---------- | ---------------------- |
-| API and database         | Vitest, Supertest, real MongoDB and Redis | 220        | `npm test -w server`   |
+| API and database         | Vitest, Supertest, real MongoDB and Redis | 221        | `npm test -w server`   |
 | Web components and forms | Vitest, React Testing Library             | 28         | `npm test -w web`      |
 | End to end, real browser | Playwright                                | 2 journeys | `npm run test:e2e`     |
 | Static checks            | ESLint, Prettier, TypeScript              |            | `npm run check`        |
