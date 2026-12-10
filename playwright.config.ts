@@ -40,7 +40,8 @@ export default defineConfig({
       },
     },
     {
-      command: `npm run dev -w web -- --host 127.0.0.1 --port ${WEB_PORT}`,
+      // --bypass-lock: a separate instance on its own port, so it can run beside your own dev:web.
+      command: `npm run dev -w web -- --host 127.0.0.1 --port ${WEB_PORT} --bypass-lock`,
       url: `http://127.0.0.1:${WEB_PORT}`,
       reuseExistingServer: false,
       timeout: 60_000,
